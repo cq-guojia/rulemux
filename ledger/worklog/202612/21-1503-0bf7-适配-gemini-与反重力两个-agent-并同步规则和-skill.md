@@ -1,7 +1,7 @@
 # 20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill: 适配 Gemini 与反重力两个 Agent 并同步规则和 skill
 
 - **Tags**: 适配, Gemini, 反重力, 规则同步, 技能同步
-- **Status**: doing · 2026-12-21 15:05:57 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Status**: doing · 2026-12-21 15:10:32 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 - **Created**: 2026-12-21 15:03:21 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
 <!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
@@ -19,13 +19,14 @@
 
 - [ ] 反重力：确认方案后回写 `docs/design/external/`（待确认文档落点）并实现适配器（registry / frontmatter / hooks style / skills）
 - [ ] 反重力：真机 canary（`.agents/rules/*.md` 带 `trigger: always_on` 是否被加载、skills 是否加载、全局 SessionStart hook 是否触发）
-- [ ] Gemini：调研规则目录 / skills 目录 / hooks 落点与协议
-- [ ] Gemini：实现适配器 + canary
+- [x] Gemini：调研规则目录 / skills 目录 / hooks 落点与协议（2026-12-21 完成）
+- [ ] Gemini：实现适配器 + canary（待确认：Tier-2 注入 + skills 目录）
+- [ ] 决定 Gemini 与反重力是否共用 skills 目录（`.agents/skills` 工作区可共用；全局需处理 union 或各用原生目录）
 - [ ] 随实现同步更新 README / docs/design/external / features 等文档
 
 ## Next
 
-- 等用户确认反重力方案：**Tier-1 目录同步**（rules：`<ws>/.agents/rules` + `~/.gemini/config/rules`；skills：`<ws>/.agents/skills` + `~/.gemini/config/skills`）+ 全局 SessionStart hook（`~/.gemini/config/hooks.json`，新增 `antigravity` style，独立命名空间 `rulemux`）；确认后落 `internal/agents/registry.go`、`internal/hooks/install.go`、`internal/engine/sync.go`、`internal/cmd/flags.go`。
+- 等用户确认最终形态：**两个独立 adapter**——① `antigravity`：Tier-1 目录同步（rules `<ws>/.agents/rules` + `~/.gemini/config/rules`，frontmatter `trigger: always_on`；skills `<ws>/.agents/skills` + `~/.gemini/config/skills`）+ `~/.gemini/config/hooks.json` SessionStart 触发 sync；② `gemini`：Tier-2 注入（Gemini CLI 无 rules 目录，SessionStart hook 注入规则）+ skills 目录；两者 hook 文件/schema 不同，不能共用一个 hook 配置。
 
 ## Process
 
@@ -68,11 +69,58 @@
 
 **建议方案**：走 **Tier-1 目录同步，不走 hook 注入**；hook 仅沿用现有模式装在 `~/.gemini/config/hooks.json`（独立命名空间 `rulemux`，`SessionStart` 调 `rulemux sync --hook --agent antigravity`）。需要的改动点：registry 新增 `antigravity` 条目（Aliases 可含 `antigravity-cli` / `agy`；`RulesDir=".agents/rules"`；`UserRulesDirs=["~/.gemini/config/rules"]`；`SkillsDir=".agents/skills"`；`UserSkillsDirs=["~/.gemini/config/skills"]`；`HookFile="~/.gemini/config/hooks.json"`；`HookAbs=true`；`Style="antigravity"`；`SessionHint=false`；`Verified` 待 canary）；`engine.Sync` 支持按 agent 前置 `trigger: always_on` frontmatter（不能复用 `AutoApplyFrontmatter`）；`hooks` 增加 `antigravity` style 的安装/检查/刷新/卸载；`sync --hook` 对 Antigravity 无变化时输出 `{}`；`hookWorkspace` 补 `workspacePaths`。
 
-**与 Gemini CLI 的关系**：Antigravity CLI 基于 Gemini CLI，兼容 `GEMINI.md` / `~/.gemini/GEMINI.md` / `~/.gemini/skills` 等旧路径（`docs/cli/gcli-migration`），但两者是独立适配对象，Gemini 待单独调研。
+### Gemini CLI 调研结论（2026-12-21）
+
+来源：Gemini CLI 官方文档 `google-gemini/gemini-cli@main` 的 `docs/cli/gemini-md.md`、`docs/cli/skills.md`、`docs/hooks/index.md`、`docs/hooks/reference.md`（2026-12-21 经 GitHub raw 抓取）+ `geminicli.com/docs/reference/configuration/` + npm `@google/gemini-cli@0.73.0`。注：Gemini CLI 仍在独立维护（npm 有 0.73.0）；Antigravity CLI 是其演化/继任者，首次启动可迁移 Gemini CLI 配置（`antigravity.google/docs/cli/gcli-migration`）。
+
+**Rules（无规则目录，只有单文件 GEMINI.md）**：
+
+| 项 | 结论 |
+|---|---|
+| 上下文文件 | 默认文件名 `GEMINI.md`；全局 `~/.gemini/GEMINI.md`；工作区及父目录 `GEMINI.md`；工具访问子目录时 JIT 扫描该目录及祖先的 `GEMINI.md`；所有内容拼接后每轮随 prompt 发送 |
+| 自定义文件名 | `settings.json` 的 `context.fileName` 可改为文件名列表（如 `["AGENTS.md","CONTEXT.md","GEMINI.md"]`）；**默认不读 `AGENTS.md`**，是文件名列表不是 glob |
+| 模块化 | `GEMINI.md` 内支持 `@file.md` import（相对/绝对路径）；`/memory reload` 重新扫描 |
+| rules 目录 | ❌ 无 `.gemini/rules` / `.agents/rules` 之类目录机制（官方文档无此能力）→ 按 rulemux 分类是 **Tier-2**（无目录，走注入）；不能把用户 `GEMINI.md` 当投递目标（红线：不碰用户源文件） |
+
+**Skills（有原生目录）**：
+
+| 项 | 结论 |
+|---|---|
+| 工作区 | `.gemini/skills/<name>/SKILL.md` 或别名 `.agents/skills/<name>/SKILL.md`（同层内 `.agents/skills` 优先于 `.gemini/skills`） |
+| 用户级 | `~/.gemini/skills/<name>/SKILL.md` 或别名 `~/.agents/skills/<name>/SKILL.md` |
+| 生效时机 | 会话开始扫描发现；`/skills reload` 可刷新；`/skills list` 查看 |
+
+**Hooks（与反重力不同文件、不同 schema）**：
+
+| 项 | 结论 |
+|---|---|
+| 落点 | 项目 `.gemini/settings.json` > 用户 `~/.gemini/settings.json` > 系统 `/etc/gemini-cli/settings.json` > 扩展；键为 `hooks` |
+| schema | 每个事件是「分组」数组：`{"SessionStart":[{"matcher":"","hooks":[{"name":"...","type":"command","command":"...","timeout":60000}]}]}`（与 Claude 嵌套形态相同，但 `timeout` 单位是**毫秒**，默认 60000） |
+| 事件 | SessionStart / SessionEnd / BeforeAgent / AfterAgent / BeforeModel / AfterModel / BeforeToolSelection / BeforeTool / AfterTool / PreCompress / Notification |
+| SessionStart 输出 | `hookSpecificOutput.additionalContext`（注入上下文）+ `systemMessage`（展示给用户）→ 与现有 `ProtocolSessionStartAdditionalContext` 同协议；stdout 必须严格 JSON，混杂普通文本会解析失败 |
+| 输入/环境 | stdin 含 `session_id` / `transcript_path` / `cwd` / `hook_event_name`；环境变量 `GEMINI_PROJECT_DIR` / `GEMINI_CWD` / `GEMINI_SESSION_ID` |
+| 注入能力 | ✅ SessionStart 可 `additionalContext` 注入规则正文 → Gemini 的规则适配走现有 Tier-2 `inject` 路线可行 |
+
+### 两者能否合并成一个 adapter（覆盖度对比）
+
+| 维度 | Gemini CLI | 反重力 Antigravity | 是否共享 |
+|---|---|---|---|
+| 工作区规则 | `GEMINI.md` 单文件（可按父目录层级）；无 `rules/` 目录 | `.agents/rules/*.md`（需 `trigger: always_on` frontmatter）**+** `GEMINI.md` / `AGENTS.md` | ❌ 仅 `GEMINI.md` 重合；反重力的规则目录 Gemini 不读 |
+| 全局规则 | `~/.gemini/GEMINI.md` | `~/.gemini/GEMINI.md`、`~/.gemini/config/GEMINI.md`、`~/.gemini/config/rules/*.md` | ❌ 反重力多一套 `config/`，Gemini 完全不读 `~/.gemini/config/` |
+| 工作区 skills | `.gemini/skills/` 或 `.agents/skills/`（别名，`.agents` 优先） | `.agents/skills/`（旧 `.gemini/skills` 不再读，要求迁到 `.agents/skills`） | ✅ **可共用 `.agents/skills/`** |
+| 用户级 skills | `~/.gemini/skills/` 或 `~/.agents/skills/` | `~/.gemini/config/skills/`（App+CLI+IDE，优先）、`~/.agents/skills/`（App+CLI）、CLI 另读 `~/.gemini/skills/`（App 不读） | ✅ 可共用 `~/.agents/skills/`（但低于 config/skills 优先级）；`~/.gemini/skills` 只有 CLI 共享 |
+| Hooks 文件 | `~/.gemini/settings.json`（`hooks` 键） | `~/.gemini/config/hooks.json`（顶层命名 map） | ❌ 不同文件、不同 schema、timeout 单位不同、输出协议不同（`additionalContext` vs `injectSteps`） |
+| 规则投递方式 | 无目录 ⇒ Tier-2 注入 | 原生目录 ⇒ Tier-1 实时文件（每轮重读） | ❌ 架构路径不同 |
+
+**结论**：**不能合并成一个 adapter**，建议做两个独立注册项：
+
+1. `antigravity`：Tier-1（rules/skills 目录同步；frontmatter 改为 `trigger: always_on`；hook 装 `~/.gemini/config/hooks.json`，新增 `antigravity` style）。
+2. `gemini`：Tier-2（无 rules 目录；SessionStart hook 装 `~/.gemini/settings.json` 注入规则，复用 SessionStart additionalContext 协议；skills 走真实目录拷贝）。注意 Tier-2 + skills 的现有模式（dsh）依赖插件另行 `sync`；Gemini 需要在 SessionStart 钩子中同时完成 skills 同步与规则注入（或一条组合命令），待实现时定。
+3. skills 可共享工作区 `.agents/skills`（`SharingSkillsDir` 已支持同值并集）；用户级若共用 `~/.agents/skills`，`SharingUserDirs` 只比较 rules+skills 两个数组完全相等，而两者 UserRulesDirs 不同 ⇒ 要么调整 union 判定，要么各自用原生用户目录（反重力 `~/.gemini/config/skills`、Gemini `~/.gemini/skills`，其中后者也被反重力 CLI 读、App 不读）。推荐先按「工作区共享 `.agents/skills`、用户级各用原生目录」或实现前再定。
 
 ## Conclusion
 
-- 反重力调研完成（官方文档 + 本机 2.42.0 内置文档 + 目录实测）；结论：规则/skills 走原生目录同步（Tier-1），不使用 hook 注入，仅用全局 SessionStart hook 触发 sync。尚未改代码、尚未写正式文档；Gemini 未开始。
+- 反重力与 Gemini 调研均完成：反重力规则/skills 有原生目录（Tier-1，`trigger: always_on` frontmatter，每轮重读），Gemini CLI 无规则目录（Tier-2 注入，skills 有目录）；两者只有 `GEMINI.md` 与 skills 目录部分重合，hooks 文件/协议完全不同，**不能合成一个 adapter**，应保持两个注册项；skills 工作区可共用 `.agents/skills`。尚未改代码、尚未写正式文档。
 
 ## Execution Log
 
@@ -80,3 +128,4 @@
      Backfill with: progress log --id 20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill --note "...". -->
 - 2026-12-21 15:03:21 · new · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · created and claimed
 - 2026-12-21 15:05:57 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 反重力调研完成：规则走 .agents/rules + ~/.gemini/config/rules（须 frontmatter trigger: always_on），skills 走 .agents/skills + ~/.gemini/config/skills，hook 仅用 ~/.gemini/config/hooks.json SessionStart 触发 sync（Tier-1，非注入）；结论已写入过程文档，待确认方案
+- 2026-12-21 15:10:32 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · Gemini CLI 调研完成：无 rules 目录（只有 GEMINI.md，Tier-2 注入），skills 支持 .gemini/skills 与 .agents/skills、~/.gemini/skills 与 ~/.agents/skills，hooks 在 ~/.gemini/settings.json（嵌套 schema、timeout 毫秒、additionalContext），与反重力 hooks 文件/协议不同；结论：不能合并成一个 adapter，两个独立注册项，工作区 skills 可共用 .agents/skills
