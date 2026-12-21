@@ -1,7 +1,7 @@
 {
   "identity": {"uuid": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6"},
   "tasks": {
-    "20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill": {"category": "功能开发", "created": "2026-12-21 15:03:21", "creator": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "creator_name": "GuoJia-Agent", "finished": null, "owner": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "owner_name": "GuoJia-Agent", "started": "2026-12-21 15:03:21", "status": "doing", "tags": ["适配", "Gemini", "反重力", "规则同步", "技能同步"], "title": "适配 Gemini 与反重力两个 Agent 并同步规则和 skill", "updated": "2026-12-21 15:10:32", "worklog": "worklog/202612/21-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill.md"}
+    "20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill": {"category": "功能开发", "created": "2026-12-21 15:03:21", "creator": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "creator_name": "GuoJia-Agent", "finished": null, "owner": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "owner_name": "GuoJia-Agent", "started": "2026-12-21 15:03:21", "status": "doing", "tags": ["适配", "Gemini", "反重力", "规则同步", "技能同步"], "title": "适配 Gemini 与反重力两个 Agent 并同步规则和 skill", "updated": "2026-12-21 15:14:40", "worklog": "worklog/202612/21-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill.md"}
   },
   "version": "20261022000000"
 }

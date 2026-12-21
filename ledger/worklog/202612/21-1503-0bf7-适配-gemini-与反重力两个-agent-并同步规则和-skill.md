@@ -1,7 +1,7 @@
 # 20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill: 适配 Gemini 与反重力两个 Agent 并同步规则和 skill
 
 - **Tags**: 适配, Gemini, 反重力, 规则同步, 技能同步
-- **Status**: doing · 2026-12-21 15:10:32 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Status**: doing · 2026-12-21 15:14:40 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 - **Created**: 2026-12-21 15:03:21 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
 <!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
@@ -101,6 +101,31 @@
 | 输入/环境 | stdin 含 `session_id` / `transcript_path` / `cwd` / `hook_event_name`；环境变量 `GEMINI_PROJECT_DIR` / `GEMINI_CWD` / `GEMINI_SESSION_ID` |
 | 注入能力 | ✅ SessionStart 可 `additionalContext` 注入规则正文 → Gemini 的规则适配走现有 Tier-2 `inject` 路线可行 |
 
+### 口径澄清（2026-12-21）
+
+- 「Gemini」指 **Gemini CLI**（`gemini`，npm `@google/gemini-cli@0.73.0`），是能读项目规则/技能/跑 hooks 的本地编程 agent；Gemini 聊天 App 不读仓库文件、无 skills/hooks，无法适配；Gemini Code Assist（IDE 插件）只读 `GEMINI.md`，无 CLI 那套 skills/hooks（未深挖，若指的是它需另查）。
+- 反重力 = Google Antigravity（App / CLI `agy` / IDE），是另一套 customization 体系（`.agents/` + `~/.gemini/config/`）。
+
+### 规划草案（待用户确认，2026-12-21）
+
+**写入物与复用**：
+
+| 写入物 | Gemini CLI | 反重力 | 复用 |
+|---|---|---|---|
+| 工作区 skills | `.agents/skills/__rulemux__<name>/` | 同左 | ✅ 一份共用（都不写 `.gemini/skills`） |
+| 用户级 skills | `~/.agents/skills/`（App+CLI 也读）或 `~/.gemini/skills/` | App/CLI：`~/.agents/skills/`；IDE：只读 `~/.gemini/config/skills/` | ⚠️ 用 `~/.agents/skills/` 可覆盖 Gemini CLI + 反重力 App/CLI，反重力 IDE 不读；若必须覆盖 IDE，则反重力写 `~/.gemini/config/skills/`，Gemini 写 `~/.gemini/skills/`（两份，但同名按优先级去重） |
+| 规则 | ❌ 无 rules 目录，只能 SessionStart hook 注入 `hookSpecificOutput.additionalContext`；不写 `GEMINI.md` | `.agents/rules/*.md`（workspace）+ `~/.gemini/config/rules/*.md`（global），frontmatter `trigger: always_on`；不写 `GEMINI.md`/`AGENTS.md` | ❌ 规则内容源同一份，但投递机制完全不同 |
+| Hooks | `~/.gemini/settings.json` → `hooks.SessionStart`（嵌套，ms）；同时负责 skills 同步 + 规则注入（需 JSON additionalContext 包装） | `~/.gemini/config/hooks.json` → 命名 map `"rulemux"` 下 `SessionStart` 扁平数组（秒）；只负责触发 sync，输出 `{}` | ❌ 文件/schema/协议均不复用 |
+| 内容源（规则/skill 文本） | 同一份 config 源 | 同一份 config 源 | ✅ 完全复用（Antigravity frontmatter 由 rulemux 生成，不改源） |
+
+**防重复加载规则**：
+- 反重力规则只落 `.agents/rules` + `~/.gemini/config/rules`，绝不写 `GEMINI.md` / `AGENTS.md` / `~/.gemini/GEMINI.md`（反重力会把它们和 rules 目录内容累加，会造成双份）。
+- Gemini CLI 规则只走 SessionStart 注入，不落 `GEMINI.md`（避免与注入重复）。
+- skills 工作区只写 `.agents/skills`；用户级按上面选择只写一个目录，不写第二份镜像（Gemini 同层 `.agents/skills` 优先于 `.gemini/skills`，但两份都放仍会占位/冲突）。
+- hooks 各自只装一处，Gemini 不读 `~/.gemini/config/hooks.json`，反重力不读 `~/.gemini/settings.json` 的 hooks，天然不重叠。
+
+**实现拆分**：新增 `antigravity`（Tier-1，frontmatter `trigger: always_on`，新 hook style）与 `gemini`（Tier-2 注入，skills 目录，settings.json hook style，inject 增加 Gemini JSON additionalContext 包装并解决 hook 里取 workspace / 同时 sync skills）；skills 共享需确认 `SharingSkillsDir` / `SharingUserDirs` 的并集逻辑。
+
 ### 两者能否合并成一个 adapter（覆盖度对比）
 
 | 维度 | Gemini CLI | 反重力 Antigravity | 是否共享 |
@@ -129,3 +154,4 @@
 - 2026-12-21 15:03:21 · new · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · created and claimed
 - 2026-12-21 15:05:57 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 反重力调研完成：规则走 .agents/rules + ~/.gemini/config/rules（须 frontmatter trigger: always_on），skills 走 .agents/skills + ~/.gemini/config/skills，hook 仅用 ~/.gemini/config/hooks.json SessionStart 触发 sync（Tier-1，非注入）；结论已写入过程文档，待确认方案
 - 2026-12-21 15:10:32 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · Gemini CLI 调研完成：无 rules 目录（只有 GEMINI.md，Tier-2 注入），skills 支持 .gemini/skills 与 .agents/skills、~/.gemini/skills 与 ~/.agents/skills，hooks 在 ~/.gemini/settings.json（嵌套 schema、timeout 毫秒、additionalContext），与反重力 hooks 文件/协议不同；结论：不能合并成一个 adapter，两个独立注册项，工作区 skills 可共用 .agents/skills
+- 2026-12-21 15:14:40 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 补齐口径与规划：Gemini 指 Gemini CLI（App 无规则/技能/hook 机制）；规划拆成 antigravity(Tier-1 rules/skills) + gemini(Tier-2 注入+skills)，skills 工作区共用 .agents/skills，用户级 ~/.agents/skills 可共用但反重力 IDE 不读需取舍，规则/hooks 不可复用且明确避免写 GEMINI.md 造成双份加载
