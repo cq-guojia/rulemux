@@ -1,7 +1,7 @@
 # 20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill: 适配 Gemini 与反重力两个 Agent 并同步规则和 skill
 
 - **Tags**: 适配, Gemini, 反重力, 规则同步, 技能同步
-- **Status**: doing · 2026-12-22 06:44:04 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Status**: doing · 2026-12-22 06:46:31 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 - **Created**: 2026-12-21 15:03:21 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
 <!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
@@ -50,7 +50,7 @@
   - [x] 并集逻辑：`SharingUserDirs` 不用改（gemini 移除后无第二家共享用户级目录，决策 1）——未动
   - [x] `SessionHint=false`、`HintProtocol=""`（规则每轮热重读，不需要提示）
   - [ ] **真机 canary（待用户在有 `agy` 的机器上实测）**：`.agents/rules/*.md` 带 `trigger: always_on` 是否被加载；skills 是否发现；全局 SessionStart hook 是否触发；重复加载检查；IDE 用户级 `~/.gemini/config/skills` 装载；无变化输出 `{}` 是否被接受；未知 frontmatter 字段是否忽略。**2026-12-22 用户拍板内部自用先行放行：`Verified=true`，安装/同步已可用；上述装载行为未坐实项仍在外部文档标 🔴**（`Supported()` / `parseAgents` 放行 `Verified=true`）。
-- [x] 收尾检查与提交：`go build` / `go vet` / `go test` 全绿、`scripts/smoke.sh` ALL PASSED；`go fmt` 已跑；koc-codelint 只剩 golangci-lint v2 无配置文件的既存工具环境报错（非本次代码问题）；Antigravity 外部事实已回写 `docs/design/external/agent-rules-dirs.md` §八、`skill-ecosystem.md` §六（标 2.42.0 / 装载项 🔴 待实测）。README / agent-onboarding 未改（两处都是通用说明，没有逐 agent 支持清单）。新增单测：engine 自定义 frontmatter、hooks antigravity 安装/保留/自愈/卸载、cmd workspacePaths + frontmatterFor、registry 字段。
+- [x] 收尾检查与提交：`go build` / `go vet` / `go test` 全绿、`scripts/smoke.sh` ALL PASSED；`go fmt` 已跑；koc-codelint 只剩 golangci-lint v2 无配置文件的既存工具环境报错（非本次代码问题）；Antigravity 外部事实已回写 `docs/design/external/agent-rules-dirs.md` §八、`skill-ecosystem.md` §六（标 2.42.0 / 装载项 🔴 待实测）。`README.md` / `README.zh-CN.md` 已补 antigravity 状态行（放行、装载 🔴 待实测）；`agent-onboarding.md` 未改（通用清单，无逐 agent 行）。新增单测：engine 自定义 frontmatter、hooks antigravity 安装/保留/自愈/卸载、cmd workspacePaths + frontmatterFor、registry 字段。
 - [x] ~~`gemini` 适配器实现~~ —— **2026-12-22 用户决定本任务不做 gemini，整块作废**（调研结论保留，不再写代码/hook/注入/canary）。
 - [x] 放行后收尾（2026-12-22）：删除实测后门 `RULEMUX_EXPERIMENTAL_AGENTS` / `agents.CanaryAllowed`，init/sync/inject 门禁恢复只看 `Verified`，`antigravity.Verified=true`；`go build ./...` / `go vet ./...` / `go test ./...` / `scripts/smoke.sh` 全绿；CLI 按 v0.5.6 打 tag 发流水线。未改 CLI 获取/版本判定逻辑，故不发 dsh 插件版本。
 
@@ -273,3 +273,4 @@ Google 这边有几个不同东西，不能混为一谈：
 - 2026-12-22 06:32:20 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · antigravity 适配器代码级实现完成：registry 新条目(Verified=false 待 canary)、Agent.RuleFrontmatter + engine.Sync 改字符串头(trigger: always_on)、skills 双域、hooks antigravity style(顶层 SessionStart 扁平 handler)、hookWorkspace 补 workspacePaths；4 组单测 + 外部文档 agent-rules-dirs.md §八 / skill-ecosystem.md §六 回写；build/vet/test/smoke 全绿，koc-codelint 仅剩 golangci-lint v2 无配置既存工具报错；真机 canary 7 项未做(本机无 agy)，Verified 保持 false
 - 2026-12-22 06:39:04 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 新增真机实测后门 RULEMUX_EXPERIMENTAL_AGENTS=antigravity：agents.CanaryAllowed 集中判断(默认=Verified，显式环境变量才放行，不改 Verified/doctor 仍标 ⚠)，改 init/sync/inject 共 5 处门禁；临时 HOME 实测：无后门被拒、带后门 init 装顶层 SessionStart hook、sync 落盘 __rulemux__README.md 带 trigger: always_on；build/vet/test/smoke 全绿，新增 CanaryAllowed 单测；worklog Next 第6步写实测步骤
 - 2026-12-22 06:44:04 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 用户拍板不搞后门直接放行：删除 RULEMUX_EXPERIMENTAL_AGENTS/agents.CanaryAllowed，init/sync/inject 门禁恢复只看 Verified，antigravity.Verified=true；worklog 改为正式放行待真机实测；CLI 按 v0.5.6 发版，未改 CLI 获取/版本判定故不发 dsh 插件
+- 2026-12-22 06:46:31 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · README.md/README.zh-CN.md 补 antigravity 状态行与放行例外口径；worklog 更正 README 未改的旧描述；全套 build/vet/test/smoke 通过，koc-codelint 仍仅 golangci-lint v2 配置缺失的既存报错
