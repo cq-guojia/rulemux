@@ -1,7 +1,7 @@
 # 20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill: 适配 Gemini 与反重力两个 Agent 并同步规则和 skill
 
 - **Tags**: 适配, Gemini, 反重力, 规则同步, 技能同步
-- **Status**: doing · 2026-12-22 06:32:20 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Status**: doing · 2026-12-22 06:39:04 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 - **Created**: 2026-12-21 15:03:21 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
 <!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
@@ -77,7 +77,8 @@
 3. ~~实现 `antigravity`~~ —— **2026-12-22 已完成代码级实现**（registry / frontmatter / skills / hooks style / workspacePaths / 单测 / 外部文档回写全绿，见 To Do 已勾项）。
 4. ~~实现 `gemini`~~ —— 已从本任务移除，不做。
 5. **收尾检查（代码级已做）**：核对每类内容只有一条投递通道；未写任何 `GEMINI.md` / `AGENTS.md` / `~/.gemini/GEMINI.md`；hooks 只装一处。
-6. **下一步（未做，需真机）**：在有 Antigravity（`agy` 或 App/IDE）的机器上按 `docs/design/features/verification.md` 跑 canary —— 规则 `trigger: always_on` 装载、skills 发现（含 IDE 用户级 `~/.gemini/config/skills`）、SessionStart hook 触发、无变化输出 `{}` 被接受、未知 frontmatter 字段忽略、重复加载检查。7 项全过后把 `Verified` 改 true（agent 才可被 `init --agent antigravity` 安装）；canary 结论回写 §八 / §六并销 🔴。
+6. **下一步（需真机；后门已就绪）**：本机装不上未验证 agent 的死循环已解开——新增**实测后门** `RULEMUX_EXPERIMENTAL_AGENTS=antigravity`（`agents.CanaryAllowed`，`internal/agents/registry.go`）：默认空 ⇒ 行为不变、Verified 门禁照旧；显式带上才放行 init/sync/inject 安装与同步，**不改 registry 的 Verified、doctor 仍标 ⚠**。2026-12-22 临时 HOME 实测：不带后门被拒；带后门 `init --agent antigravity` 把 hook 写成顶层 `SessionStart` 扁平数组（timeout 30）；`sync --hook --agent antigravity` 把 README.md 同步为 `.agents/rules/__rulemux__README.md` 且头部 `trigger: always_on`——落盘链路坐实。
+   - **真机 canary 步骤（在有 Antigravity App/CLI/IDE 的机器上）**：① `RULEMUX_EXPERIMENTAL_AGENTS=antigravity rulemux init --agent antigravity`（装 hook，先看 ⚠）；② 配一条 `[[source]] agents=["antigravity"]`，带后门跑 `rulemux sync --hook --agent antigravity`；③ 开全新会话按 `docs/design/features/verification.md` 验证 7 项：规则 `trigger: always_on` 装载、暗号进上下文、skills 发现（含 IDE 用户级 `~/.gemini/config/skills`）、SessionStart hook 触发、无变化输出 `{}` 被接受、未知 frontmatter 字段忽略、重复加载检查；④ 全过后把 `Verified` 改 true 正式放行（后门即可不再需要），canary 结论回写 §八 / §六并销 🔴。
 
 ## Process
 
@@ -269,3 +270,4 @@ Google 这边有几个不同东西，不能混为一谈：
 - 2026-12-22 02:55:28 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 按用户要求把全部调研结论、口径澄清、复用矩阵、防重复加载规矩、rulemux 现有能力/代码改动点、4 个待决策项和实现顺序详细写入过程文档，供新会话接手；未改代码/正式文档
 - 2026-12-22 06:14:08 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 用户拍板 4 项决策并把范围收窄为只做 antigravity：决策1=B(用户级 ~/.gemini/config/skills，SharingUserDirs 不用改)、决策2=覆盖 IDE、决策3=授权回写 docs/design/external(只写 Antigravity 节)、决策4=作废(移除 gemini)；已更新 worklog 前五节(Background/To Do/Next/Conclusion)，未改代码/正式文档
 - 2026-12-22 06:32:20 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · antigravity 适配器代码级实现完成：registry 新条目(Verified=false 待 canary)、Agent.RuleFrontmatter + engine.Sync 改字符串头(trigger: always_on)、skills 双域、hooks antigravity style(顶层 SessionStart 扁平 handler)、hookWorkspace 补 workspacePaths；4 组单测 + 外部文档 agent-rules-dirs.md §八 / skill-ecosystem.md §六 回写；build/vet/test/smoke 全绿，koc-codelint 仅剩 golangci-lint v2 无配置既存工具报错；真机 canary 7 项未做(本机无 agy)，Verified 保持 false
+- 2026-12-22 06:39:04 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 新增真机实测后门 RULEMUX_EXPERIMENTAL_AGENTS=antigravity：agents.CanaryAllowed 集中判断(默认=Verified，显式环境变量才放行，不改 Verified/doctor 仍标 ⚠)，改 init/sync/inject 共 5 处门禁；临时 HOME 实测：无后门被拒、带后门 init 装顶层 SessionStart hook、sync 落盘 __rulemux__README.md 带 trigger: always_on；build/vet/test/smoke 全绿，新增 CanaryAllowed 单测；worklog Next 第6步写实测步骤
