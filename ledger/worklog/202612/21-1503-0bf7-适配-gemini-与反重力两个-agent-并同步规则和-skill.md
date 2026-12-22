@@ -1,7 +1,7 @@
 # 20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill: 适配 Gemini 与反重力两个 Agent 并同步规则和 skill
 
 - **Tags**: 适配, Gemini, 反重力, 规则同步, 技能同步
-- **Status**: doing · 2026-12-22 06:46:31 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Status**: doing · 2026-12-22 07:37:55 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 - **Created**: 2026-12-21 15:03:21 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
 <!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
@@ -45,7 +45,7 @@
   - [x] registry 新增 `antigravity` 条目（Aliases `antigravity-cli` / `agy`；`internal/agents/registry.go`）
   - [x] 规则落盘 frontmatter 支持：`trigger: always_on`——`Agent.RuleFrontmatter` 新字段 + `agents.TriggerAlwaysOnFrontmatter` 常量，`engine.Sync` 第三参由 bool 改为 frontmatter 字符串，cmd 侧 `frontmatterFor(a)` 按 agent 选头（CodeBuddy 仍走 `AutoApplyFrontmatter`）
   - [x] skills 目录同步（工作区 `.agents/skills`；用户级 `~/.gemini/config/skills`，决策 1 方案 B）——填 `SkillsDir`/`UserSkillsDirs` 即可，沿用现有四类目录同步
-  - [x] hooks 新增 `antigravity` style：`~/.gemini/config/hooks.json` **顶层** `SessionStart` 扁平 handler 数组 `{type,command,timeout:30}`（timeout 秒）；install/refresh/inspect/uninstall 全实现，保留文件里 Hindsight 等其它顶层键；同值幂等、自愈只改自家、卸载只删自家
+  - [x] hooks 新增 `antigravity` style：`~/.gemini/config/hooks.json` 顶层命名 hook `"rulemux": {"SessionStart": [{type,command,timeout:30}]}`（顶层是「hook 名 → 事件配置」map，timeout 秒；初版误写成顶层 `SessionStart` 数组，真机日志证实解析失败后已修正）；install/refresh/inspect/uninstall 全实现，保留文件里其它命名 hook（如 Hindsight），并清理旧版误写的顶层 `SessionStart` 数组；同值幂等、自愈只改自家、卸载只删自家
   - [x] `hookWorkspace` 增加 `workspacePaths`（camelCase）兜底；确认 hook 进程 cwd 是 `~/.gemini/config` 不是工作区
   - [x] 并集逻辑：`SharingUserDirs` 不用改（gemini 移除后无第二家共享用户级目录，决策 1）——未动
   - [x] `SessionHint=false`、`HintProtocol=""`（规则每轮热重读，不需要提示）
@@ -258,6 +258,7 @@ Google 这边有几个不同东西，不能混为一谈：
 - 2026-12-22 范围收窄（用户原话「Gemini 这次不用去支持了，我们就去做 anti gravity 就行了」）：**本任务只实现 `antigravity`，gemini 整块移除**（第 4 项决策作废、实现清单勾掉、registry 表标注作废）。4 项决策结论：①用户级 skills 方案 B → `~/.gemini/config/skills/`（IDE 三端覆盖），`SharingUserDirs` 不用改；②覆盖 IDE；③授权回写 `docs/design/external/`（只写 Antigravity 节，标 2.42.0）；④作废。
 - 2026-12-22 实现完成（代码级）：`antigravity` 适配器已落地（registry 条目 + `trigger: always_on` frontmatter 机制 + skills 双域 + `antigravity` hook style + `workspacePaths` 兜底 + 4 组单测 + 外部事实文档 §八/§六回写）；build/vet/test/smoke 全绿，koc-codelint 仅剩 golangci-lint v2 无配置文件的既存工具环境报错。
 - 2026-12-22 正式放行：用户原话「不用搞这么复杂。本来这个东西就我自己内部在用，你直接把这个发完，我去实测」⇒ 删除 `RULEMUX_EXPERIMENTAL_AGENTS` 后门与 `agents.CanaryAllowed`，门禁恢复只看 `Verified`，`antigravity.Verified=true`，CLI 按 v0.5.6 发版供用户真机实测。未改 CLI 获取/版本判定逻辑 ⇒ 按项目 AGENTS.md 第 5 条不需同步发 dsh 插件。
+- 2026-12-22 真机首测排障：Antigravity（SSH 远端 App，language_server 2.42.0）会话加载了工作区 `AGENTS.md`，但 rulemux 规则/skills 均未出现。排查：`~/.gemini/config/hooks.json` 存在且命令正确，但宿主日志 `/root/.antigravity-hub-server/data/ls-2.42.0.log` 反复报 `hooks.go:394 Failed to parse hooks file … json: cannot unmarshal array into Go struct field .SessionStart of type hookspec.Spec` ⇒ **根因是 hooks.json schema 写错**：Antigravity 顶层是「hook 名 → 事件配置」map，初版把 `SessionStart` 数组直接挂顶层，导致整份配置解析失败、hook 从未触发（非 `create=false` 设计问题；模拟 `sync --hook --agent antigravity` 可正常落盘）。修复：`internal/hooks/install.go` 改用命名 hook `"rulemux": {"SessionStart": [...]}`，`Inspect`/`Refresh`/`uninstall` 同步适配并清理旧版顶层 `SessionStart`；测试与外部文档 §八同步更正。仍需用户升级后跑 `rulemux init --agent antigravity` 并开新会话复核真机装载与 hook 触发。
 - 未完成：**真机 canary 待用户实测**（本机无 `agy`/`antigravity` 可执行文件）——见 Next 第 6 步的 7 项；坐实后把外部文档 🔴 销掉，有问题回头修。IDE 端目前只是路径级坐实（用户级只写 IDE 唯一认的 `~/.gemini/config/skills`），真机装载待用户自验。
 
 ## Execution Log
@@ -274,3 +275,4 @@ Google 这边有几个不同东西，不能混为一谈：
 - 2026-12-22 06:39:04 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 新增真机实测后门 RULEMUX_EXPERIMENTAL_AGENTS=antigravity：agents.CanaryAllowed 集中判断(默认=Verified，显式环境变量才放行，不改 Verified/doctor 仍标 ⚠)，改 init/sync/inject 共 5 处门禁；临时 HOME 实测：无后门被拒、带后门 init 装顶层 SessionStart hook、sync 落盘 __rulemux__README.md 带 trigger: always_on；build/vet/test/smoke 全绿，新增 CanaryAllowed 单测；worklog Next 第6步写实测步骤
 - 2026-12-22 06:44:04 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 用户拍板不搞后门直接放行：删除 RULEMUX_EXPERIMENTAL_AGENTS/agents.CanaryAllowed，init/sync/inject 门禁恢复只看 Verified，antigravity.Verified=true；worklog 改为正式放行待真机实测；CLI 按 v0.5.6 发版，未改 CLI 获取/版本判定故不发 dsh 插件
 - 2026-12-22 06:46:31 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · README.md/README.zh-CN.md 补 antigravity 状态行与放行例外口径；worklog 更正 README 未改的旧描述；全套 build/vet/test/smoke 通过，koc-codelint 仍仅 golangci-lint v2 配置缺失的既存报错
+- 2026-12-22 07:37:55 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · Antigravity 真机首测根因定位并修复 hooks.json schema：顶层必须是「hook 名→事件配置」map，初版顶层 SessionStart 数组被宿主报 cannot unmarshal array into hookspec.Spec 整份丢弃；改为命名 hook "rulemux": {"SessionStart": [...]}，inspect/refresh/uninstall 适配并清理旧版顶层键；外部文档 §八与测试同步更正
