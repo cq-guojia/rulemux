@@ -1,10 +1,16 @@
-# 20261013-2147-sync-与-doctor-输出重做-聚合行-总计-颜色-doctor-四段式-e2a2：sync 与 doctor 输出重做：聚合行+总计+颜色，doctor 四段式
+# 20261013-2147-sync-与-doctor-输出重做-聚合行-总计-颜色-doctor-四段式-e2a2: sync 与 doctor 输出重做：聚合行+总计+颜色，doctor 四段式
 
-> **✅ 完成封卷**：2026-10-13 22:20:32（@GuoJia-Agent）
-> **创建**：2026-10-13 21:47:10（@GuoJia-Agent）
-> **分类**：优化 ｜ **标签**：sync、doctor、agent、npm、rulemux
+- **Tags**: 优化, sync, doctor, agent, npm, rulemux
+- **Status**: done · 2026-10-13 22:20:32 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Created**: 2026-10-13 21:47:10 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Sealed**: 2026-10-13 22:20:32 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
-## 背景
+<!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
+     The `- **Tags**: …` line is inserted at the top by new --tags; omitted when there are no tags
+     (category goes to the ledger and history only, never into this document).
+     The `- **Sealed**: …` line is appended on close. -->
+
+## Background
 
 用户贴出 `rulemux sync --all` 真实输出（6 工作区、27 个 agent×目录块、满屏文件名与
 "Unchanged, skipped: N file(s)"），原话：「怎么会有这么丑的界面呀？你找几个专家组好好讨论
@@ -28,18 +34,18 @@ doctor。希望通过它看到：1 安装方式（NPM/PNPM/其他）2 安装路�
 
 流程要求（用户原话）：「你先建任务，然后再给我出事例，我们再慢慢聊，确定了再去开发。」
 
-## 待办
+## To Do
 
 - [ ] 出 sync / doctor 示例输出，与用户逐版对齐（当前阶段，开发未启动）
 - [ ] 对齐后：internal/ui 包（TTY/NO_COLOR 颜色 + glyph + 截断）+
       sync 聚合输出 + doctor 四段式 + detectInstall + 测试 + 文档
 
-## 下一步
+## Next
 
 在对话中出三份示例（`sync --all` 用用户贴的真实数据、单工作区 `sync`、
 `doctor`），等用户拍版后进入开发。
 
-## 过程
+## Process
 
 **示例对齐（2026-10-13 夜，两轮）**：
 - 第一版示例后用户修正两条：①「静默即成功肯定不行」⇒ 默认视图必须可见
@@ -78,7 +84,7 @@ ALL SMOKE TESTS PASSED；本机实跑 `sync --all` 两次（第二次全 ✔ 零
 与 `doctor`（四段式齐全）；`script` 伪终端验证颜色（bold/绿/dim 转义在场），
 管道无色。（`koc-codelint` skill 本环境不存在，以等价四件套代替。）
 
-## 结论
+## Conclusion
 
 已完成并推送：sync 输出重做为「global 块 + 工作区块（目录一行、agent 一行）+
 仅变化出增量 + 结尾总计 + 未初始化折叠一行 + TTY 颜色」，doctor 重做为四段式
@@ -88,3 +94,8 @@ hook 无变化零输出语义一格不动；既有 40+ 测试与冒烟全绿。
 诊断能力，不想要可删）；agent 行内不再打印长 Note（canary 备注已在其归属文档）。
 遗留：`--verbose` 按用户要求未做；增量后缀操作符 `+ − ~` 待用户最终确认（示例
 阶段建议符号，用户未反对）。
+
+## Execution Log
+
+<!-- Maintained by the script: appended by new / claim / set / release / log / close. Do not edit.
+     Backfill with: progress log --id <id> --note "...". -->

@@ -1,10 +1,16 @@
-# 20261013-2349-未安装-已卸载-agent-仍被同步-dsh-规则目录定位待拍板-11fd：未安装/已卸载 agent 仍被同步 + dsh 规则目录定位待拍板
+# 20261013-2349-未安装-已卸载-agent-仍被同步-dsh-规则目录定位待拍板-11fd: 未安装/已卸载 agent 仍被同步 + dsh 规则目录定位待拍板
 
-> **✅ 完成封卷**：2026-10-14 17:33:27（@GuoJia-Agent）
-> **创建**：2026-10-13 23:49:26（@GuoJia-Agent）
-> **分类**：清理 ｜ **标签**：未安装、已卸载、agent、规则目录、dsh
+- **Tags**: 清理, 未安装, 已卸载, agent, 规则目录, dsh
+- **Status**: done · 2026-10-14 17:33:27 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Created**: 2026-10-13 23:49:26 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Sealed**: 2026-10-14 17:33:27 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
-## 背景
+<!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
+     The `- **Tags**: …` line is inserted at the top by new --tags; omitted when there are no tags
+     (category goes to the ledger and history only, never into this document).
+     The `- **Sealed**: …` line is appended on close. -->
+
+## Background
 
 用户本机只装了 WorkBuddy，未装/未初始化 dsh（DeepSeek Harness），2026-10-13 执行同步命令时在 `Temp` 工作区发现 `.dsh/rules/` 下仍有 rulemux 同步产物：`__rulemux__100.BASE.md`（当天 21:13 被改写）、`__rulemux__200.WORKSPACE.md`（2026-10-10 13:55 创建）。用户原话两问：
 
@@ -13,7 +19,7 @@
 
 用户明确：**先查不改**，建任务记录，讨论定案后再修。
 
-## 待办
+## To Do
 
 **已实施完毕**（见「过程」实施记录）：D1/D2/D3 + 侧门 R1/R4 + 空列表暗雷 + 文档漂移 5/6 全部落地，`go build/vet/test` 与 `scripts/smoke.sh` 全绿。
 
@@ -44,11 +50,11 @@
 
 **范围约束（用户 2026-10-14 晚，长期有效）**：skill（技能包）注入目前**只做了 WorkBuddy 与 CodeBuddy 两家**，其余 agent 一律未做。**在用户明确说「做」之前，不得推进任何其它 agent 的 skill 注入工作**——推进方式是一家一家来，每做完一家由用户亲自测试一家。本批改动不新增任何 agent 的 skill 注入：workbuddy/codebuddy 的既有 skills 目录只在 uninstall/verify 里被**清理与收敛**（清理 ≠ 注入）；dsh 改注入后仍只走 rules 一路（与今天一致，不含 skills）。
 
-## 下一步
+## Next
 
 执行两轮 code-explorer 专家复审（用户要求），按复审结论修完 → 交用户验收。验收通过后再由用户说「结案」才走 `close`，不在 agent 侧自行结案。
 
-## 过程
+## Process
 
 排查基线 revision：`25bde37`（HEAD）。全程只读，未改任何代码。
 
@@ -107,7 +113,7 @@
 3. **init 不记账**（追认，见下），配置点名并集用严格判据「`agents` 字段非空且点名」（空 agents 命中全部，若当点名用会把 D1 收窄整个抵消 —— M1）。
 4. doctor 的初始化段也减 `off`（用户「卸载即断联」指令的延伸）。
 
-## 结论
+## Conclusion
 
 根因已定位并**修复完毕**（见「过程」）：问题 1 = D1/D2/D3 三缺陷叠加（用户机实测元凶为 D1：裸 sync 全量 targets；本开发机另有 D2 账本污染实例），问题 2 = dsh `.dsh/rules` 交接目录的设计分歧（非缺陷，「走源」能力已具备，留目录是选型，本次未动）。
 
@@ -131,3 +137,8 @@
 5. `--agent A --agent B` 重复给值只有后者生效且不报错（既有；文档口径是逗号形式 `--agent A,B`）。
 6. 并发窄窗：uninstall 的「清理」与「写账本」之间若有 hook sync 插入，会留下一批账本已删、文件仍在的一次性残留（有 R1/告警兜底，不建机制）。
 7. `koc-codelint` 在本机未安装（用户级仅 hindsight-coding-agent、仓库仅 koc-code-doc-progress）⇒ 按工作区规则「提交前必须过基础代码检查」的**该 skill 无法调用**，已用等价手段替代：`go build ./... && go vet ./... && go test ./... -count=1` + `go fmt ./...`（无改动）+ `bash -n scripts/smoke.sh` + 全量 `scripts/smoke.sh` + 缓存/残留检查。装 skill 需用户授权。
+
+## Execution Log
+
+<!-- Maintained by the script: appended by new / claim / set / release / log / close. Do not edit.
+     Backfill with: progress log --id <id> --note "...". -->

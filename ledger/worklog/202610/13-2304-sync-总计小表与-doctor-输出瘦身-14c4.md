@@ -1,10 +1,16 @@
-# 20261013-2304-sync-总计小表与-doctor-输出瘦身-14c4：sync 总计小表与 doctor 输出瘦身
+# 20261013-2304-sync-总计小表与-doctor-输出瘦身-14c4: sync 总计小表与 doctor 输出瘦身
 
-> **✅ 完成封卷**：2026-10-14 08:18:39（@GuoJia-Agent）
-> **创建**：2026-10-13 23:04:57（@GuoJia-Agent）
-> **分类**：优化 ｜ **标签**：sync、doctor、workbuddy、skills、skill
+- **Tags**: 优化, sync, doctor, workbuddy, skills, skill
+- **Status**: done · 2026-10-14 08:18:39 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Created**: 2026-10-13 23:04:57 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Sealed**: 2026-10-14 08:18:39 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
-## 背景
+<!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
+     The `- **Tags**: …` line is inserted at the top by new --tags; omitted when there are no tags
+     (category goes to the ledger and history only, never into this document).
+     The `- **Sealed**: …` line is appended on close. -->
+
+## Background
 
 v0.4.3（sync/doctor 输出重做）发布后用户实测，两点不满（2026-10-13 原话）：
 
@@ -23,18 +29,18 @@ Install 段用户认可（「install那个还行」），不动。
 - sync 总计：正文后空一行，排成对齐小表（type | files | +added | −removed / ~updated，数字列按列着色）；
 - doctor：段标题粗体青字；Config 只留「配置文件路径 — valid · N rule files · M skill dirs」+ 按 rules/skills 分组的受管文件清单（去掉 agents/workspace 标注，跳过的工作区用一行暗色说明）；Agents 每个已初始化 agent 只报钩子状态。
 
-## 待办
+## To Do
 
 - internal/ui：加 Header（粗体+青）原语；
 - sync.go printTotals 改小表；doctor.go 三段改造 + 删 dirMark；
 - 同步改 sync_report_test.go / doctor_test.go / ui_test.go；
 - build/vet/test + scripts/smoke.sh 冒烟 + 临时环境实跑眼看版式。
 
-## 下一步
+## Next
 
 先改 internal/ui/ui.go 加 Header，再改 internal/cmd/sync.go 的 printTotals，最后改 doctor.go 与三个测试文件。
 
-## 过程
+## Process
 
 改动（revision 以本次提交为准）：
 
@@ -51,7 +57,7 @@ codelint：golangci-lint v2.14.0 在配置加载阶段即失败（`unsupported v
 
 追加修复（用户实测 v0.4.4 后指令「按你的方法改」，随 v0.4.5 发布）：`printConfig` 的 rules/skills 清单按路径去重保序（新增 `dedupePaths`），计数同步按唯一文件算。根因：用户配置用 file_group 继承（base → code → code.dsh-plugins / code.open-lab），三个 [[source]] 展开后 100.BASE 出现 3 次、300.CODE 出现 2 次；v0.4.3 及以前每行带工作区范围标注、能看出是不同投递目标，v0.4.4 删标注后重复裸露。用户本机实测去重后：7 rule files · 2 skill dirs，各文件只列一次。测试：TestPrintConfig 加「同文件被多个 source 声明只列一次」用例。
 
-## 结论
+## Conclusion
 
 已以 v0.4.4 发布，随后追一去重修复随 v0.4.5 发布（均为 2026-10-13）：
 
@@ -59,3 +65,8 @@ codelint：golangci-lint v2.14.0 在配置加载阶段即失败（`unsupported v
 - doctor = 青色段标题；Config 只答「配置文件在哪、管哪些文件」（rules/skills 分组、无过滤标注、按路径去重）；Agents 每个已初始化 agent 只报钩子是否正常；未初始化一行暗色。
 
 2026-10-14 用户验收通过、指令结案。
+
+## Execution Log
+
+<!-- Maintained by the script: appended by new / claim / set / release / log / close. Do not edit.
+     Backfill with: progress log --id <id> --note "...". -->

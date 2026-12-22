@@ -1,10 +1,16 @@
-# 20261013-1133-v2-trae-dsh-skill-注入-剩余-canary-git-skill-eec8：v2：Trae/dsh skill 注入 + 剩余 canary + git skill 源
+# 20261013-1133-v2-trae-dsh-skill-注入-剩余-canary-git-skill-eec8: v2：Trae/dsh skill 注入 + 剩余 canary + git skill 源
 
-> **✅ 完成封卷**：2026-10-15 00:05:48（@GuoJia-Agent）
-> **创建**：2026-10-13 11:33:51（@GuoJia-Agent）
-> **分类**：建设 ｜ **标签**：trae、canary、skill、dsh、git
+- **Tags**: 建设, trae, canary, skill, dsh, git
+- **Status**: done · 2026-10-15 00:05:48 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Created**: 2026-10-13 11:33:51 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Sealed**: 2026-10-15 00:05:48 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
-## 背景
+<!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
+     The `- **Tags**: …` line is inserted at the top by new --tags; omitted when there are no tags
+     (category goes to the ledger and history only, never into this document).
+     The `- **Sealed**: …` line is appended on close. -->
+
+## Background
 
 v1 skill 注入（codebuddy / workbuddy）2026-10-12 交付后，用户定序「Trae → DeepSeek harness」推进下一家。
 2026-10-14 用户原话：
@@ -21,7 +27,7 @@ codebuddy/workbuddy 装载逻辑同类；规则侧才是纯插件注入。用户
 3. `.agents/skills`（项目级/用户级）是跨框架公约目录，**只读不写**；
 4. git 根对齐执行（「行，可以，就这么定」）；插件从「workspace 零写入」扩展为「rules 仍零写入 + skills 落盘」。
 
-## 待办
+## To Do
 
 - [x] 调研：dsh skills 机制（源码级，2026-10-14，见过程 §一）
 - [x] 用户拍板落点与策略（2026-10-14，见背景）
@@ -41,14 +47,14 @@ codebuddy/workbuddy 装载逻辑同类；规则侧才是纯插件注入。用户
 - [ ] Trae skills 接入（未排期，移交后续任务）
 - [ ] git/远程 skill 源（S3）与 `rulemux skill` 子命令（后续版本）
 
-## 下一步
+## Next
 
 1. **待用户在真机 dsh 验收**：装 `rulemux-dsh@0.5.0` + CLI 0.5.0，配 `[[skill_source]]`（agents=["dsh"]），
    开会话看 `<git根>/.dsh/skills` 是否出现 `__rulemux__<技能名>/` 且 `/` 面板 Skills 分组可见；
 2. canary 四项按 verification.md「skill 装载 canary（dsh）」逐项过，结果回填本文件「过程」§三；
 3. Trae 线：`.trae/skills` 工作区 canary + intl `~/.trae/skills` 探测（external/skill-ecosystem.md §六-3）。
 
-## 过程
+## Process
 
 ### 一、调研（2026-10-14，官方仓库源码级）
 
@@ -92,7 +98,7 @@ codebuddy/workbuddy 装载逻辑同类；规则侧才是纯插件注入。用户
 
 ②③④ 的判据与后果见 docs/design/features/verification.md「skill 装载 canary（dsh）」。
 
-## 结论
+## Conclusion
 
 **已交付（2026-10-14，commit `30a281c`，双 tag `v0.5.0` / `dsh-v0.5.0` 已推）**：
 
@@ -111,3 +117,8 @@ codebuddy/workbuddy 装载逻辑同类；规则侧才是纯插件注入。用户
 - dsh frontmatter 比 CodeBuddy 严（name 正则、旧驼峰调用键丢整个技能）——只警示、不改写内容。
 - **Trae skills 接入、git/远程 skill 源（S3）、`rulemux skill` 子命令未包含在本包**
   （本任务标题含这三项，但用户 2026-10-15 验收范围仅为 dsh skills）⇒ 需另立任务续做。
+
+## Execution Log
+
+<!-- Maintained by the script: appended by new / claim / set / release / log / close. Do not edit.
+     Backfill with: progress log --id <id> --note "...". -->

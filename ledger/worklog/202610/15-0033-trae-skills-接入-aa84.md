@@ -1,10 +1,16 @@
-# 20261015-0033-trae-skills-接入-aa84：Trae skills 接入
+# 20261015-0033-trae-skills-接入-aa84: Trae skills 接入
 
-> **✅ 完成封卷**：2026-10-15 21:09:50（@GuoJia-Agent）
-> **创建**：2026-10-15 00:33:47（@GuoJia-Agent）
-> **分类**：运维 ｜ **标签**：trae、skills、skill、接入、hook
+- **Tags**: 运维, trae, skills, skill, 接入, hook
+- **Status**: done · 2026-10-15 21:09:50 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Created**: 2026-10-15 00:33:47 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Sealed**: 2026-10-15 21:09:50 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
-## 背景
+<!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
+     The `- **Tags**: …` line is inserted at the top by new --tags; omitted when there are no tags
+     (category goes to the ledger and history only, never into this document).
+     The `- **Sealed**: …` line is appended on close. -->
+
+## Background
 
 v2 任务（`20261013-1133-…-eec8`，已结案）明确移交的两条线之一。用户 2026-10-15 原话：
 
@@ -19,7 +25,7 @@ v2 任务（`20261013-1133-…-eec8`，已结案）明确移交的两条线之�
 - Trae 已有 SessionStart hook（`~/.trae-cn/hooks.json`，2026-10-09 坐实）⇒ 触发机制现成，
   sync 顺带同步 skills 即可，**不需要** dsh 那样的插件。
 
-## 待办
+## To Do
 
 - [ ] **真机 canary（待用户）**：Trae 工作区 `.trae/skills` 本机装载 canary（存在性 + 渐进式披露）；
       CN 用户级 `~/.trae-cn/skills` 的「推过去的 `__rulemux__*` 技能是否真出现在面板/可按名调用」亦待真机确认
@@ -32,7 +38,7 @@ v2 任务（`20261013-1133-…-eec8`，已结案）明确移交的两条线之�
 - [x] 测试：registry_test（trae SkillsDir/UserSkillsDirsAbs）+ verify_test（skills canary 写入/清理）+ smoke.sh（Trae 双域同步 + verify 探针）；doctor 已自动按字段生成提示，init 仅更新 help 注释
 - [x] verify 增强：新增 engine skill canary（WriteSkillCanary/CleanSkillCanary），verify 种/清 canary 遍历工作区 skills 目录，补齐 skills 验收链路
 
-## 下一步
+## Next
 
 1. **先读实现本体再动手**（AGENTS.md §4）：列本机 `~/.trae-cn` 目录结构，找 Trae 的 skills
    扫描实现（安装产物里搜 `skills` 目录拼接逻辑），确认 `.trae/skills` 与 `~/.trae-cn/skills`
@@ -41,7 +47,7 @@ v2 任务（`20261013-1133-…-eec8`，已结案）明确移交的两条线之�
    （frontmatter 带暗号 description），开 Trae 会话验证是否出现在技能面板且可按名调用；
 3. 坐实后按「待办」顺序落地（registry → 触发验证 → 文档 → 测试）。
 
-## 过程
+## Process
 
 - 2026-10-15（本会话）：按 AGENTS.md §4「先读实现本体再动手」，完成 Trae skill 推送的实现本体核查：
   - 本机已装 Trae CN（用户级 `~/.trae-cn`），`~/.trae-cn/skills/` 用户级目录**确实被扫描并装载**
@@ -66,7 +72,7 @@ v2 任务（`20261013-1133-…-eec8`，已结案）明确移交的两条线之�
   - 文档回写：`skill-ecosystem.md` §三 Trae 行、`agent-rules-dirs.md` §二·续、`skill-sync.md` 范围/字段/canary 状态、`README.md` 中英矩阵（trae 表/Skills directory 列、§5.4、Where-they-land、init 注释、verification 段）。
   - `doctor.go` 已自动按 `SkillsDir`/`UserSkillsDirs` 生成提示，无需改。
 
-## 结论
+## Conclusion
 
 - 做成了：Trae（CN）已完整接入 rulemux skills 双域——`rulemux sync --hook --agent trae` 现在会自动把技能推到
   `~/.trae-cn/skills`（用户级，✅ 坐实）与 `.trae/skills`（工作区）；`rulemux verify --agent trae`
@@ -75,3 +81,8 @@ v2 任务（`20261013-1133-…-eec8`，已结案）明确移交的两条线之�
   `__rulemux__*` 技能真机装载确认；工作区级 `.trae/skills` 的 🔴 canary 此前由用户开会话验证（出现 `rulemux verify`
   种的 `__rulemux__canary-skill` 且可面板按名调用）⇒ 原「待你验收」的 🔴 已闭环。
 - 仍不接：intl `~/.trae` 本轮不接（未探测）；claude/codex/opencode 仍不接 skills。
+
+## Execution Log
+
+<!-- Maintained by the script: appended by new / claim / set / release / log / close. Do not edit.
+     Backfill with: progress log --id <id> --note "...". -->

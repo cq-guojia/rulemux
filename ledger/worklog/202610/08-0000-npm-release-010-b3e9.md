@@ -1,20 +1,31 @@
-# 20261008-0000-npm-release-010-b3e9：npm 正式发版 `rulemux@0.1.0`
+# 20261008-0000-npm-release-010-b3e9: npm 正式发版 `rulemux@0.1.0`
 
-> **✅ 完成封卷**：2026-10-08 00:00:00（@GuoJia-Agent）
-> **创建**：2026-10-08 00:00:00（@GuoJia-Agent）
-> **分类**：运维 ｜ **标签**：npm、rulemux、release、文档、索引
+- **Tags**: 运维, npm, rulemux, release, 文档, 索引
+- **Status**: done · 2026-10-08 00:00:00 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Created**: 2026-10-08 00:00:00 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Sealed**: 2026-10-08 00:00:00 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
-## 背景
+<!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
+     The `- **Tags**: …` line is inserted at the top by new --tags; omitted when there are no tags
+     (category goes to the ledger and history only, never into this document).
+     The `- **Sealed**: …` line is appended on close. -->
+
+## Background
 本工作包背景见历史索引摘要（原过程文档未单列背景）。
 
-## 待办
+## To Do
 （已结案，原过程文档未单列待办项）
 
-## 下一步
+## Next
 （已结案，无后续动作）
 
-## 过程
+## Process
 发布可用包（非占位）：补齐 `bin` 启动器 + `files` + `.npmignore` + 交叉编译脚本；5 平台二进制经 `-ldflags="-s -w"` 裁剪（4.2M→2.8M/份，包 12.6M→6.2M）；README 重写为英文默认 + 中文版。已上线且为 `latest`
 
-## 结论
+## Conclusion
 已完成。成果即上方过程所述，亦见历史索引摘要。
+
+## Execution Log
+
+<!-- Maintained by the script: appended by new / claim / set / release / log / close. Do not edit.
+     Backfill with: progress log --id <id> --note "...". -->
