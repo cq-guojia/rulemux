@@ -1,8 +1,9 @@
 # 20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill: 适配 Gemini 与反重力两个 Agent 并同步规则和 skill
 
-- **Tags**: 适配, Gemini, 反重力, 规则同步, 技能同步
-- **Status**: doing · 2026-12-22 08:50:19 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Tags**: 适配, 反重力, 规则同步, 技能同步
+- **Status**: done · 2026-12-22 08:50:28 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 - **Created**: 2026-12-21 15:03:21 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Sealed**: 2026-12-22 08:50:28 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
 <!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
      The `- **Tags**: …` line is inserted at the top by new --tags; omitted when there are no tags
@@ -266,3 +267,4 @@ Google 这边有几个不同东西，不能混为一谈：
 - 2026-12-22 07:55:02 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 按 CodeBuddy 原逻辑为 Antigravity 开启 SessionHint：真机实测确认会话先读快照后跑 hook（首会话读不到、第二次才有），新增 injectSteps 输出协议 ProtocolAntigravityInjectSteps 并在 emitChangeNotice 支持；补 registry/sync 测试，更正外部文档与设计文档
 - 2026-12-22 08:14:33 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · Antigravity 真机验收通过（v0.5.8：规则/skills 装载、hook 触发、injectSteps 变化提示均正常）；更新 README.md / README.zh-CN.md 与外部/设计文档口径为 App/CLI 实测通过，IDE 用户级装载仍标 🔴
 - 2026-12-22 08:50:19 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 整理收尾：To Do 真机 canary 项改为已通过(v0.5.8 App/CLI)，Next 更新为无遗留待办(仅 IDE 用户级装载未实测)
+- 2026-12-22 08:50:28 · close · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · sealed: Antigravity 适配完成并真机验收通过（v0.5.8）：规则/ skills 同步、hooks antigravity style、injectSteps 变化提示；Gemini 按用户决定移出本任务；遗留 IDE 用户级 skills 装载未单独实测
