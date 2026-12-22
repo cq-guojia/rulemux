@@ -395,6 +395,12 @@ SUPPORTED AGENTS (value of --agent; only VERIFIED agents can be installed):
   trae       Trae (CN)   Tier-1  .trae/rules/           [verified 2026-10-09]
               CN hook ~/.trae-cn/hooks.json; intl ~/.trae/hooks.json
               rulemux init --agent trae
+  antigravity Google Antigravity Tier-1 .agents/rules/  [released 2026-12-22]
+              App / CLI (agy) / IDE share .agents/ and ~/.gemini/config/;
+              every rule file needs a "trigger: always_on" frontmatter (rulemux adds it).
+              hook ~/.gemini/config/hooks.json; aliases: agy, antigravity-cli.
+              Loading/hook canary is still pending; released for internal real-machine testing.
+              rulemux init --agent antigravity
   dsh        DeepSeek    Tier-2  (injection)           [verified 2026-10-10]
               plugin-first host: there is NO hook to install, and rulemux writes
               NOTHING into the workspace for it. 'init --agent dsh' only prints the
@@ -409,10 +415,12 @@ until their adapter is canary-tested and flipped to verified:
 Install (only verified agents), comma-separated:
   rulemux init --agent workbuddy
   rulemux init --agent trae
+  rulemux init --agent antigravity
 
 The SessionStart hook is installed once into the user-level host config
 (~/.workbuddy/settings.json for WorkBuddy, ~/.codebuddy/settings.json for
-CodeBuddy, ~/.trae-cn/hooks.json for Trae CN), so it fires for every workspace
+CodeBuddy, ~/.trae-cn/hooks.json for Trae CN, ~/.gemini/config/hooks.json for
+Antigravity), so it fires for every workspace
 you open — you do NOT need to run init once per workspace. Run it once per machine.
 Syncing still keys off the current workspace (cwd) to decide which rules apply.
 
