@@ -1,7 +1,7 @@
 # 20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill: 适配 Gemini 与反重力两个 Agent 并同步规则和 skill
 
 - **Tags**: 适配, Gemini, 反重力, 规则同步, 技能同步
-- **Status**: doing · 2026-12-22 07:55:02 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Status**: doing · 2026-12-22 08:14:33 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 - **Created**: 2026-12-21 15:03:21 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
 <!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
@@ -260,7 +260,8 @@ Google 这边有几个不同东西，不能混为一谈：
 - 2026-12-22 正式放行：用户原话「不用搞这么复杂。本来这个东西就我自己内部在用，你直接把这个发完，我去实测」⇒ 删除 `RULEMUX_EXPERIMENTAL_AGENTS` 后门与 `agents.CanaryAllowed`，门禁恢复只看 `Verified`，`antigravity.Verified=true`，CLI 按 v0.5.6 发版供用户真机实测。未改 CLI 获取/版本判定逻辑 ⇒ 按项目 AGENTS.md 第 5 条不需同步发 dsh 插件。
 - 2026-12-22 真机首测排障：Antigravity（SSH 远端 App，language_server 2.42.0）会话加载了工作区 `AGENTS.md`，但 rulemux 规则/skills 均未出现。排查：`~/.gemini/config/hooks.json` 存在且命令正确，但宿主日志 `/root/.antigravity-hub-server/data/ls-2.42.0.log` 反复报 `hooks.go:394 Failed to parse hooks file … json: cannot unmarshal array into Go struct field .SessionStart of type hookspec.Spec` ⇒ **根因是 hooks.json schema 写错**：Antigravity 顶层是「hook 名 → 事件配置」map，初版把 `SessionStart` 数组直接挂顶层，导致整份配置解析失败、hook 从未触发（非 `create=false` 设计问题；模拟 `sync --hook --agent antigravity` 可正常落盘）。修复：`internal/hooks/install.go` 改用命名 hook `"rulemux": {"SessionStart": [...]}`，`Inspect`/`Refresh`/`uninstall` 同步适配并清理旧版顶层 `SessionStart`；测试与外部文档 §八同步更正。仍需用户升级后跑 `rulemux init --agent antigravity` 并开新会话复核真机装载与 hook 触发。
 - 2026-12-22 Antigravity 变化提示补齐：真机实测（`mp-taro-kit`，hook 在该会话写入规则）确认 Antigravity 与 CodeBuddy 同样是「会话开始先读规则快照、后跑 hook」，首次落盘/更新当会话读不到、第二次才有 ⇒ 原文档「每轮重读」不成立。按 CodeBuddy/WorkBuddy 原逻辑给 Antigravity 开 `SessionHint: true`，新增协议 `ProtocolAntigravityInjectSteps`（输出 `{"injectSteps":[{"systemMessage":{"systemMessage":"…"}}]}`）；`emitChangeNotice` 支持双协议；补 registry/cmd 测试；外部文档 §八与 sync-all-and-change-notice 更正。仍待实测：模型是否按 `injectSteps` 提示先给用户「请开新会话」警告。
-- 未完成：**真机 canary 待用户实测**（本机无 `agy`/`antigravity` 可执行文件）——见 Next 第 6 步的 7 项；坐实后把外部文档 🔴 销掉，有问题回头修。IDE 端目前只是路径级坐实（用户级只写 IDE 唯一认的 `~/.gemini/config/skills`），真机装载待用户自验。
+- 2026-12-22 真机验收通过：用户确认 `v0.5.8` 下 Antigravity（SSH 远端 App）规则/skills 装载、SessionStart hook 触发、变化提示（`injectSteps` 让模型先警示开新会话）均正常，无问题。同步更新 README.md / README.zh-CN.md 状态表与 `docs/design/external/agent-rules-dirs.md`、`skill-ecosystem.md`、`docs/design/features/sync-all-and-change-notice.md` 口径：Antigravity 改为 App/CLI 真机实测通过（IDE 用户级装载未单独实测，仍标 🔴）。
+- 未完成：**IDE 端用户级装载未单独实测**（本次真机是 SSH 远端 App/CLI）；其余 canary 项已通过，外部文档相应 🔴 已销。
 
 ## Execution Log
 
@@ -278,3 +279,4 @@ Google 这边有几个不同东西，不能混为一谈：
 - 2026-12-22 06:46:31 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · README.md/README.zh-CN.md 补 antigravity 状态行与放行例外口径；worklog 更正 README 未改的旧描述；全套 build/vet/test/smoke 通过，koc-codelint 仍仅 golangci-lint v2 配置缺失的既存报错
 - 2026-12-22 07:37:55 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · Antigravity 真机首测根因定位并修复 hooks.json schema：顶层必须是「hook 名→事件配置」map，初版顶层 SessionStart 数组被宿主报 cannot unmarshal array into hookspec.Spec 整份丢弃；改为命名 hook "rulemux": {"SessionStart": [...]}，inspect/refresh/uninstall 适配并清理旧版顶层键；外部文档 §八与测试同步更正
 - 2026-12-22 07:55:02 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 按 CodeBuddy 原逻辑为 Antigravity 开启 SessionHint：真机实测确认会话先读快照后跑 hook（首会话读不到、第二次才有），新增 injectSteps 输出协议 ProtocolAntigravityInjectSteps 并在 emitChangeNotice 支持；补 registry/sync 测试，更正外部文档与设计文档
+- 2026-12-22 08:14:33 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · Antigravity 真机验收通过（v0.5.8：规则/skills 装载、hook 触发、injectSteps 变化提示均正常）；更新 README.md / README.zh-CN.md 与外部/设计文档口径为 App/CLI 实测通过，IDE 用户级装载仍标 🔴
