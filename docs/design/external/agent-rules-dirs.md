@@ -282,7 +282,7 @@ canary 或官方文档坐实（记在 `progress.json` 待办里）。
 > **类型**：外部事实（上游 agent 侧）
 > **适用版本**：language_server **2.42.0**（本机 `~/.gemini/antigravity/`）；App/CLI `agy`/IDE 三端共享同一套 customization 根
 > **状态**：🔴 **源码级核实，真机 canary 未跑** —— 目录/扩展名/hook schema 由官方文档 + 本机内置文档 + 本机目录三方对照坐实；暗号装载、`trigger: always_on` 被读、hook 触发、IDE 用户级 skills 装载均**未在会话里实测**（本机 `agy` 不在 PATH）⇒ registry `Verified=true`（2026-12-22 用户拍板内部自用先行放行，供真机实测）；下列装载项仍 🔴 未坐实，不写成已验证事实。
-> **来源**：官方文档 `antigravity.google/docs/{customization-discovery,rules,skills,hooks,cli/gcli-migration}.md`（2026-12-21 抓取）+ 本机内置文档 `~/.gemini/antigravity/builtin/skills/agy-customizations/docs/{rules,hooks,skills,json_configs}.md`、`.../antigravity_guide/references/{app,cli,ide}.md`（2026-12-21）+ 本机 `~/.gemini/config/`、`~/.gemini/antigravity/` 目录实测。
+> **来源**：官方文档 `antigravity.google/docs/{customization-discovery,rules,skills,hooks,cli/gcli-migration}.md`（2026-12-21 抓取）+ 本机内置文档 `~/.gemini/antigravity/builtin/skills/agy-customizations/docs/{rules,hooks,skills,json_configs}.md`、`.../antigravity_guide/references/{app,cli,ide}.md`（2026-12-21）+ 本机 `~/.gemini/config/`、`~/.gemini/antigravity/` 目录实测 + 本机宿主日志 `/root/.antigravity-hub-server/data/ls-2.42.0.log`（2026-12-22 真机首测：hooks.json schema 解析错误，已修正）。
 > **配套**：[`skill-ecosystem.md`](skill-ecosystem.md) §七（skills 目录，同批新增）· [`../../../ledger/worklog/202612/21-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill.md`](../../../ledger/worklog/202612/21-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill.md)
 
 **产品面**：Antigravity 含 App（桌面）/ CLI（`agy`）/ IDE 三种壳，共享 customization 根：工作区 `.agents/`、全局 `~/.gemini/config/`。CLI 基于/继任 Gemini CLI，能迁移其旧配置，但**不是** Gemini CLI——hook 文件与 schema 都不同，不能合并成一个 adapter。
@@ -315,7 +315,7 @@ canary 或官方文档坐实（记在 `progress.json` 待办里）。
 | 项 | 结论 |
 |---|---|
 | 落点 | 全局 `~/.gemini/config/hooks.json`；工作区 `.agents/hooks.json` 在 Restricted Mode 未信任工作区会被 block ⇒ 不选；插件自带 `hooks.json`。`~/.gemini/antigravity-cli/settings.json` 里的 hooks **不加载** |
-| schema | **顶层是「hook 名 → 事件配置」map**，不是 Claude 的 `hooks` 嵌套；`SessionStart`/`PreInvocation`/`PostInvocation`/`Stop` 为**扁平 handler 数组** `{type:"command",command,timeout}`；只有 `PreToolUse`/`PostToolUse` 用 `{matcher,hooks:[...]}` 分组 ⇒ rulemux 的 `Style="antigravity"` 写顶层 `SessionStart`，保留文件里 Hindsight 等其它键 |
+| schema | **顶层是「hook 名 → 事件配置」map**，不是 Claude 的 `hooks` 嵌套；`SessionStart`/`PreInvocation`/`PostInvocation`/`Stop` 为**扁平 handler 数组** `{type:"command",command,timeout}`；只有 `PreToolUse`/`PostToolUse` 用 `{matcher,hooks:[...]}` 分组 ⇒ rulemux 的 `Style="antigravity"` 写命名 hook `"rulemux": {"SessionStart": [...]}`，保留文件里其它 hook 名（如 Hindsight）。**2026-12-22 真机实证**：缺这层 hook 名、把 `SessionStart` 直接挂顶层时，宿主日志报 `hooks.go:394 Failed to parse hooks file … json: cannot unmarshal array into Go struct field .SessionStart of type hookspec.Spec`，整份配置被丢弃、hook 从未触发（已修复，见 `internal/hooks/install.go` 的 `antigravityHookName`） |
 | 输入 | stdin camelCase：`cwd`、`workspacePaths`、`conversationId`、`transcriptPath`、`hookEventName`；**hook 进程 cwd = hooks.json 所在目录**（`~/.gemini/config`），必须用载荷 `cwd`/`workspacePaths` 定位工作区（`internal/cmd/flags.go` 的 `hookWorkspace`） |
 | 输出 | `SessionStart` 输出 `{"injectSteps":[{"systemMessage":{"systemMessage":"..."}}]}`；未知顶层键（如 `hookSpecificOutput`/`additionalContext`）会 protojson 解析失败并 fail open；无变化时建议输出 `{}`（🔴 空 stdout 是否被接受待 canary） |
 | 执行 | `command` 经 `sh -c`（Windows `cmd /c`）；默认 timeout 30 秒（rulemux 写入 `timeout:30`）；失败 fail open |

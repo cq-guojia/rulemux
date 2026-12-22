@@ -528,7 +528,7 @@ func hookCommand(t *testing.T, group interface{}) (string, bool) {
 	return cmd, hasArgs
 }
 
-// antigravity 测试用 agent：顶层 SessionStart 扁平数组、timeout 秒。
+// antigravity 测试用 agent：顶层命名 hook（rulemux）下的 SessionStart 扁平数组、timeout 秒。
 var antigravity = agents.Agent{
 	ID:      "antigravity",
 	Aliases: []string{"antigravity-cli", "agy"},
@@ -546,20 +546,32 @@ func loadAntigravityList(t *testing.T, path string) []interface{} {
 	if err := json.Unmarshal(b, &doc); err != nil {
 		t.Fatal(err)
 	}
-	list, _ := doc["SessionStart"].([]interface{})
+	spec, _ := doc["rulemux"].(map[string]interface{})
+	if spec == nil {
+		return nil
+	}
+	list, _ := spec["SessionStart"].([]interface{})
 	return list
 }
 
-// TestAntigravityInstall_WritesFlatHandler 校验顶层 SessionStart 扁平 handler：
-// command 整串 + type + timeout（秒），不是 claude 那种嵌套分组。
-func TestAntigravityInstall_WritesFlatHandler(t *testing.T) {
+// TestAntigravityInstall_WritesNamedHookFlatHandler 校验顶层是「hook 名 → 事件配置」map：
+// rulemux 命名 hook 下 SessionStart 为扁平 handler，command 整串 + type + timeout（秒）。
+func TestAntigravityInstall_WritesNamedHookFlatHandler(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hooks.json")
 	if err := installAntigravity(path, antigravity, ""); err != nil {
 		t.Fatalf("installAntigravity: %v", err)
 	}
+	b, _ := os.ReadFile(path)
+	var doc map[string]interface{}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc["SessionStart"]; ok {
+		t.Error("SessionStart must not sit at top level (Antigravity expects hook-name -> event config map)")
+	}
 	list := loadAntigravityList(t, path)
 	if len(list) != 1 {
-		t.Fatalf("want 1 SessionStart handler, got %d", len(list))
+		t.Fatalf("want 1 SessionStart handler under rulemux hook, got %d", len(list))
 	}
 	h, ok := list[0].(map[string]interface{})
 	if !ok {
@@ -576,10 +588,11 @@ func TestAntigravityInstall_WritesFlatHandler(t *testing.T) {
 	}
 }
 
-// TestAntigravityInstall_KeepsOtherTopLevelKeys 校验文件里其它工具（Hindsight）的顶层键原样保留。
-func TestAntigravityInstall_KeepsOtherTopLevelKeys(t *testing.T) {
+// TestAntigravityInstall_KeepsOtherHooks 校验文件里其它命名 hook（如 Hindsight）原样保留，
+// 且不会被混进 rulemux 的 SessionStart 列表。
+func TestAntigravityInstall_KeepsOtherHooks(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hooks.json")
-	seed := `{"SessionStart":[{"type":"command","command":"node /hindsight.js"}],"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"echo hi"}]}]}`
+	seed := `{"hindsight":{"SessionStart":[{"type":"command","command":"node /hindsight.js"}]},"lint-checker":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"echo hi"}]}]}}`
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -591,12 +604,45 @@ func TestAntigravityInstall_KeepsOtherTopLevelKeys(t *testing.T) {
 	if err := json.Unmarshal(b, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := doc["PreToolUse"]; !ok {
-		t.Error("PreToolUse top-level key was dropped")
+	if _, ok := doc["lint-checker"]; !ok {
+		t.Error("other named hook lint-checker was dropped")
+	}
+	hs, ok := doc["hindsight"].(map[string]interface{})
+	if !ok {
+		t.Fatal("other named hook hindsight was dropped")
+	}
+	hsList, _ := hs["SessionStart"].([]interface{})
+	if len(hsList) != 1 {
+		t.Errorf("hindsight SessionStart changed: want 1, got %d", len(hsList))
 	}
 	list := loadAntigravityList(t, path)
-	if len(list) != 2 {
-		t.Fatalf("want 2 handlers (hindsight kept + rulemux), got %d", len(list))
+	if len(list) != 1 {
+		t.Fatalf("want 1 rulemux handler (isolated from other hooks), got %d", len(list))
+	}
+}
+
+// TestAntigravityInstall_MigratesLegacyTopLevel 校验旧版误写在顶层的 SessionStart 数组
+// （缺 hook 名层，宿主解析失败）在安装时被清理，并改写为 rulemux 命名 hook。
+func TestAntigravityInstall_MigratesLegacyTopLevel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hooks.json")
+	seed := `{"SessionStart":[{"type":"command","command":"rulemux sync --hook --agent antigravity","timeout":30}]}`
+	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := installAntigravity(path, antigravity, ""); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	var doc map[string]interface{}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc["SessionStart"]; ok {
+		t.Error("legacy top-level SessionStart should be removed")
+	}
+	list := loadAntigravityList(t, path)
+	if len(list) != 1 {
+		t.Fatalf("want 1 handler under rulemux hook, got %d", len(list))
 	}
 }
 
@@ -624,11 +670,19 @@ func TestAntigravityRefreshAndUninstall(t *testing.T) {
 		t.Fatalf("want 1 handler after refresh, got %d", len(list))
 	}
 	// 加别人的 handler 后卸载：只删 rulemux 那条
-	if err := os.WriteFile(path, []byte(`{"SessionStart":[{"type":"command","command":"rulemux sync --hook --agent antigravity"},{"type":"command","command":"node /other.js"}]}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"rulemux":{"SessionStart":[{"type":"command","command":"rulemux sync --hook --agent antigravity"},{"type":"command","command":"node /other.js"}]},"hindsight":{"SessionStart":[{"type":"command","command":"node /hindsight.js"}]}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := uninstallAntigravity(path, antigravity); err != nil {
 		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(path)
+	var doc map[string]interface{}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc["hindsight"]; !ok {
+		t.Error("other named hook hindsight was dropped on uninstall")
 	}
 	list = loadAntigravityList(t, path)
 	if len(list) != 1 {
@@ -637,5 +691,21 @@ func TestAntigravityRefreshAndUninstall(t *testing.T) {
 	h, _ := list[0].(map[string]interface{})
 	if h["command"] != "node /other.js" {
 		t.Errorf("other handler not preserved: %v", h["command"])
+	}
+	// 只剩 rulemux 自己时卸载：整个 rulemux hook 键移除
+	last := filepath.Join(t.TempDir(), "hooks.json")
+	if err := installAntigravity(last, antigravity, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := uninstallAntigravity(last, antigravity); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(last)
+	doc = nil
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc["rulemux"]; ok {
+		t.Error("empty rulemux hook key should be removed")
 	}
 }

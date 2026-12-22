@@ -120,8 +120,14 @@ func installJSON(path string, a agents.Agent, display string) error {
 	return err
 }
 
+// antigravityHookName 是 rulemux 在 Antigravity hooks.json 顶层使用的 hook 名。
+// Antigravity 的顶层是「hook 名 → 事件配置」map（不是 Claude 的 hooks.SessionStart 嵌套），
+// 名字本身不影响执行，取项目名便于识别与清理（见 docs/design/external/agent-rules-dirs.md §八）。
+const antigravityHookName = "rulemux"
+
 // antigravityHandler 构造一条 Antigravity SessionStart 扁平 handler。
-// schema：顶层 SessionStart 是 handler 数组，元素 {type,command,timeout}；timeout 单位为秒。
+// schema：顶层 hook 名映射到事件配置对象，其中 SessionStart 是 handler 数组，
+// 元素 {type,command,timeout}；timeout 单位为秒。
 // 参数必须写进 command 整串（宿主只执行 command、丢弃 args，见 TargetCommand 注释）。
 func antigravityHandler(a agents.Agent, display string) map[string]interface{} {
 	return map[string]interface{}{
@@ -131,8 +137,27 @@ func antigravityHandler(a agents.Agent, display string) map[string]interface{} {
 	}
 }
 
-// installAntigravity 在 ~/.gemini/config/hooks.json 顶层写入 rulemux 的 SessionStart handler。
-// 与 claude/trae 的嵌套 hooks.SessionStart 不同：这里是顶层扁平数组；文件里其它顶层键
+// cleanAntigravityLegacy 清理旧版误写在顶层的 SessionStart 数组（缺 hook 名层，宿主会
+// 解析失败）：只剔除本工具的条目，别人的条目保留；返回是否改动了文档。
+func cleanAntigravityLegacy(doc map[string]interface{}, ids []string) bool {
+	legacy, ok := doc["SessionStart"].([]interface{})
+	if !ok {
+		return false
+	}
+	kept := dropRulemuxHooks(legacy, ids)
+	if len(kept) == len(legacy) {
+		return false
+	}
+	if len(kept) == 0 {
+		delete(doc, "SessionStart")
+	} else {
+		doc["SessionStart"] = kept
+	}
+	return true
+}
+
+// installAntigravity 在 ~/.gemini/config/hooks.json 写入顶层 rulemux 命名 hook 的
+// SessionStart handler（"rulemux": {"SessionStart": [...]}）。文件里其它 hook 名
 // （如 Hindsight 的钩子）一律保留，只剔除我们自己的旧条目（规范 ID + 全部别名）。
 // create=true 允许建目录/文件（显式安装）；create=false 时文件不存在就跳过（刷新路径）。
 func writeAntigravity(path string, a agents.Agent, display string, create bool) (changed bool, err error) {
@@ -146,13 +171,19 @@ func writeAntigravity(path string, a agents.Agent, display string, create bool) 
 		}
 		doc = map[string]interface{}{}
 	}
-	list, _ := doc["SessionStart"].([]interface{})
-	if installed, cur := inspectSessionStart(list, a); installed && cur == TargetCommandFor(a, display) {
+	legacyCleaned := cleanAntigravityLegacy(doc, a.MatchIDs())
+	spec, _ := doc[antigravityHookName].(map[string]interface{})
+	if spec == nil {
+		spec = map[string]interface{}{}
+	}
+	list, _ := spec["SessionStart"].([]interface{})
+	if installed, cur := inspectSessionStart(list, a); installed && cur == TargetCommandFor(a, display) && !legacyCleaned {
 		return false, nil // 幂等：已是最新，一个字节都不写
 	}
 	list = dropRulemuxHooks(list, a.MatchIDs())
 	list = append(list, antigravityHandler(a, display))
-	doc["SessionStart"] = list
+	spec["SessionStart"] = list
+	doc[antigravityHookName] = spec
 	b, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return false, err
@@ -195,11 +226,16 @@ func Inspect(path string, a agents.Agent) (installed bool, command string, err e
 }
 
 // sessionStartFor 按 agent 的 hook schema 取 SessionStart handler 列表：
-// claude/trae/json 是 doc.hooks.SessionStart（分组数组）；antigravity 是顶层 doc.SessionStart
-// （扁平 handler 数组，见 docs/design/external/agent-rules-dirs.md）。
+// claude/trae/json 是 doc.hooks.SessionStart（分组数组）；antigravity 是
+// doc[antigravityHookName].SessionStart（命名 hook 下的扁平 handler 数组，见
+// docs/design/external/agent-rules-dirs.md §八）。
 func sessionStartFor(doc map[string]interface{}, a agents.Agent) []interface{} {
 	if a.Style == "antigravity" {
-		list, _ := doc["SessionStart"].([]interface{})
+		spec, _ := doc[antigravityHookName].(map[string]interface{})
+		if spec == nil {
+			return nil
+		}
+		list, _ := spec["SessionStart"].([]interface{})
 		return list
 	}
 	return sessionStartList(doc)
@@ -546,8 +582,9 @@ func uninstallJSON(path string, a agents.Agent) error {
 	return os.WriteFile(path, out, 0o644)
 }
 
-// uninstallAntigravity 从顶层 SessionStart 数组剔除 rulemux 的扁平 handler，
-// 保留文件里其它顶层键与其它 handler；文件不存在/空/无相关条目时都是幂等空操作。
+// uninstallAntigravity 从 rulemux 命名 hook 的 SessionStart 数组剔除本工具的扁平 handler，
+// 保留文件里其它 hook 名与其它 handler；同时清理旧版误写在顶层的 SessionStart 数组。
+// 文件不存在/空/无相关条目时都是幂等空操作。
 func uninstallAntigravity(path string, a agents.Agent) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -563,15 +600,27 @@ func uninstallAntigravity(path string, a agents.Agent) error {
 	if err := json.Unmarshal(b, &doc); err != nil {
 		return fmt.Errorf("parse hook config %s: %w", path, err)
 	}
-	list, ok := doc["SessionStart"].([]interface{})
-	if !ok {
-		return nil
+	changed := cleanAntigravityLegacy(doc, a.MatchIDs())
+	if spec, ok := doc[antigravityHookName].(map[string]interface{}); ok {
+		if list, ok := spec["SessionStart"].([]interface{}); ok {
+			kept := dropRulemuxHooks(list, a.MatchIDs())
+			if len(kept) != len(list) {
+				changed = true
+				if len(kept) == 0 {
+					delete(spec, "SessionStart")
+				} else {
+					spec["SessionStart"] = kept
+				}
+				if len(spec) == 0 {
+					delete(doc, antigravityHookName)
+				} else {
+					doc[antigravityHookName] = spec
+				}
+			}
+		}
 	}
-	kept := dropRulemuxHooks(list, a.MatchIDs())
-	if len(kept) == 0 {
-		delete(doc, "SessionStart")
-	} else {
-		doc["SessionStart"] = kept
+	if !changed {
+		return nil
 	}
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
