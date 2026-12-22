@@ -2,7 +2,7 @@
 
 > **类型**：外部事实（上游 agent 侧）
 > **适用版本**：见下表「适用版本」列；上游升级后据此复核
-> **状态**：🟡 **部分核实** —— Claude Code 经官方文档核实（2026-10-07，见 §三）；CodeBuddy / WorkBuddy 经 canary 实测坐实（2026-10-08，**同日复核并更正**，见 §四）；**Trae 的安装目录（用户级 `~/.trae-cn/hooks.json` + Claude 系 hook 协议 + 顶层 `version`）经 hindsight 实装与本机核实（2026-10-09，见 §二·续），其规则目录 `.trae/rules` 经 2026-10-09 canary 坐实（见 §二·续）**；**Google Antigravity 经官方文档 + 本机 2.42.0 内置文档 + 本机目录源码级核实（2026-12-21，见 §八）—— 规则目录/skills/hook 落点为源码级事实，真机 canary 未跑（本机无 `agy`），标 🔴 待实测**；Codex / OpenCode 待补；**Claude 运行时 canary 未落地（open bug，见 §四）**。**除已核实项外不得作为实现依据**
+> **状态**：🟡 **部分核实** —— Claude Code 经官方文档核实（2026-10-07，见 §三）；CodeBuddy / WorkBuddy 经 canary 实测坐实（2026-10-08，**同日复核并更正**，见 §四）；**Trae 的安装目录（用户级 `~/.trae-cn/hooks.json` + Claude 系 hook 协议 + 顶层 `version`）经 hindsight 实装与本机核实（2026-10-09，见 §二·续），其规则目录 `.trae/rules` 经 2026-10-09 canary 坐实（见 §二·续）**；**Google Antigravity 经官方文档 + 本机 2.42.0 内置文档 + 本机目录源码级核实（2026-12-21，见 §八），2026-12-22 真机实测通过（App/CLI：规则/skills 装载、hook 触发、变化提示；IDE 用户级未单独实测）**；Codex / OpenCode 待补；**Claude 运行时 canary 未落地（open bug，见 §四）**。**除已核实项外不得作为实现依据**
 > **来源**：前期调研（原根 `DESIGN.md` §3）+ 本机 CodeBuddy 安装目录源码核查 + Claude Code 官方文档（`code.claude.com/docs/en/hooks`、`/memory`，2026-10-07）+ CodeBuddy 官方规则文档（`www.codebuddy.ai/docs/zh/ide/User-guide/Rules`，2026-10-08）+ Antigravity 官方文档（`antigravity.google/docs/{customization-discovery,rules,skills,hooks,cli/gcli-migration}`，2026-12-21 抓取）与本机内置文档（`~/.gemini/antigravity/builtin/...`，2026-12-21）
 > **配套**：[`../features/dir-sync.md`](../features/dir-sync.md)（我方怎么适配）· [`../../progress.json`](../../progress.json)（核实任务）
 >
@@ -19,7 +19,7 @@
 | WorkBuddy | **`.codebuddy/rules/`**（与 CodeBuddy **共享**，2026-10-09 三位置对照探针坐实，见 §5.4） | `.md`（带 alwaysApply:true） | ✅ 读平铺非隐藏 `.md` | ❌ 不会（会话开始固定快照） | 同上 | 5.7.6（本机实测） | **用户级**配置/钩子独立：`~/.workbuddy/settings.json`；**工作区级**规则目录与 CodeBuddy 相同 ⇒ 两者共享目录，需走并集同步 |
 | Codex | ❌ 无目录 | 单文件 `AGENTS.md`（沿目录树向上合并，每目录最多一个） | ❌ | — | Tier-2：stdout 注入**规则正文** | 待补 | — |
 | OpenCode | ⚠️ 非目录扫描 | `AGENTS.md` + `opencode.json` 显式列 instruction 文件 | ❌ | — | Tier-2：stdout 注入**规则正文** | 待补 | — |
-| **Google Antigravity**（2026-12-21 新增，见 §八） | `.agents/rules/*.md`（工作区，只扫一层）+ `~/.gemini/config/rules/*.md`（全局 modular） | `.md`，**每个文件须带 `trigger: always_on` frontmatter**，缺失/非法（含 `alwaysOn` camelCase）静默丢弃 | ⚠️ 平铺一层（`rules.json` 可注册更深层） | ❌ 不会：会话开始先读固定快照、后跑 SessionStart hook（2026-12-22 真机实测：首次落盘本会话读不到，第二次会话才有）⇒ `SessionHint=true`，输出协议 `injectSteps` | Tier-1 目录同步；hook 只触发 sync，SessionStart 输出 `injectSteps` JSON（无变化时 stdout 为空） | language_server 2.42.0（本机） | 已真机实测规则/skills 装载与 hook 触发（2026-12-22）；`injectSteps` 变化提示是否被模型消费待实测，IDE 用户级装载待验；`Verified=true`。App/CLI/IDE 三端；hook 落点 `~/.gemini/config/hooks.json`（顶层命名 map + 扁平 handler，timeout **秒**）；用户级 skills 只写 IDE 认的 `~/.gemini/config/skills` |
+| **Google Antigravity**（2026-12-21 新增，见 §八） | `.agents/rules/*.md`（工作区，只扫一层）+ `~/.gemini/config/rules/*.md`（全局 modular） | `.md`，**每个文件须带 `trigger: always_on` frontmatter**，缺失/非法（含 `alwaysOn` camelCase）静默丢弃 | ⚠️ 平铺一层（`rules.json` 可注册更深层） | ❌ 不会：会话开始先读固定快照、后跑 SessionStart hook（2026-12-22 真机实测：首次落盘本会话读不到，第二次会话才有）⇒ `SessionHint=true`，输出协议 `injectSteps` | Tier-1 目录同步；hook 只触发 sync，SessionStart 输出 `injectSteps` JSON（无变化时 stdout 为空） | language_server 2.42.0（本机） | 2026-12-22 App/CLI 真机实测通过（规则/skills 装载、hook 触发、变化提示）；IDE 用户级装载未单独实测；`Verified=true`。App/CLI/IDE 三端；hook 落点 `~/.gemini/config/hooks.json`（顶层命名 map + 扁平 handler，timeout **秒**）；用户级 skills 只写 IDE 认的 `~/.gemini/config/skills` |
 | **DeepSeek Harness (dsh)** | ❌ **无**（2026-10-14 起）：rulemux 不再往 dsh 的规则目录写任何东西，规则由子包插件 `dsh-plugin/`（npm `rulemux-dsh`）每会话调 `rulemux inject --agent dsh` 取渲染文本、在 `agent/pre-step` 注入。宿主侧另有全局 `$DSH_HOME/rules`；旧交接目录 `.dsh/rules`（宿主**非原生扫描**）已废弃，rulemux 不再读写 | `.md` | ⚠️ 目录**不**被 dsh 自动扫描，须插件主动读 | ✅ 2026-10-10 真机坐实 | **无 hook binary**（plugin-first）；Claude/Codex hook bridge 为可选翻译层 | ✅ 2026-10-10 真机 canary 坐实（容器 ccaf4e6ccb4a） | plugin-first 宿主：经 `$DSH_HOME/cordis.patch.yml` 加载原生 Cordis 插件，生命周期事件 `agent/session-start` / `agent/pre-step` / `agent/turn-stopping`。rulemux 适配 = 真实拷贝进 `.dsh/rules` + 一个小 Cordis 插件在 pre-step 注入为 recall 消息（照 hindsight `src/dsh.ts`）。来源：`/code/fork/hindsight/.../src/dsh.ts`、`src/installer.ts:1742-1788`、`awesome-dsh-plugin/README.zh.md:1650`（dsh-loulan-rules）。2026-10-10 定稿为「Go 同步进 `.dsh/rules` + 仓库子包 `dsh-plugin/`（npm 名 `rulemux-dsh`）经 `dsh plugin --profile <p> add rulemux-dsh` 安装注入」；registry `dsh` = Tier1 / `Style=external` / `Verified=true`（先行开放）。2026-10-10 子包插件改为**无依赖 + 插件装载（dsh 启动）时自动就绪**：就绪=三步（CLI 可得**且版本合规** / 插件已装载 / 配置存在）全成或抛错，无「成功了一半」的提示；就绪在 `apply()`（dsh 启动装载）即开始，故重启后配置已就位、改完配置开一次会话即注入；同步不参与就绪判定，失败只记日志；2026-10-10 已在真机（容器 ccaf4e6ccb4a）跑通 canary（装载期生成配置、注入一次、token 成本与原生读文件一致且命中提示缓存）。 |
 
 > ⚠️ **2026-10-14 更新（DSH 行）**：dsh 由「Tier-1 目录交接」改为**纯注入交付** —— registry 里 `dsh` 现在是
@@ -277,11 +277,11 @@ canary 或官方文档坐实（记在 `progress.json` 待办里）。
 
 ---
 
-## 八、Google Antigravity（2026-12-21 源码级核实，2026-12-22 放行待真机实测）
+## 八、Google Antigravity（2026-12-21 源码级核实，2026-12-22 真机实测通过）
 
 > **类型**：外部事实（上游 agent 侧）
 > **适用版本**：language_server **2.42.0**（本机 `~/.gemini/antigravity/`）；App/CLI `agy`/IDE 三端共享同一套 customization 根
-> **状态**：🟡 **真机部分坐实** —— 2026-12-22 在 language_server 2.42.0（SSH 远端 App）实测：工作区 `.agents/rules`（`trigger: always_on`）与 `.agents/skills`、用户级 `~/.gemini/config/skills` 均被会话加载，SessionStart hook 确实触发并写入（宿主日志 `command_hook_executor.go:168`）；同时实测 **会话开始先读规则快照、后跑 hook**，首次建目录当会话读不到、第二次会话才生效 ⇒ 差一拍成立，已开 `SessionHint=true`（`injectSteps` 协议）。仍 🔴 待实测：变化提示是否被模型消费、IDE 用户级装载、`injectSteps` 输出解析细节；registry `Verified=true`（2026-12-22 放行）。
+> **状态**：✅ **App/CLI 真机实测通过** —— 2026-12-22 在 language_server 2.42.0（SSH 远端 App）实测：工作区 `.agents/rules`（`trigger: always_on`）与 `.agents/skills`、用户级 `~/.gemini/config/skills` 均被会话加载，SessionStart hook 确实触发并写入（宿主日志 `command_hook_executor.go:168`），变化提示（`injectSteps`）按预期让模型先警示用户开新会话；同时实测 **会话开始先读规则快照、后跑 hook**，首次建目录当会话读不到、第二次会话才生效 ⇒ `SessionHint=true`。仍 🔴 未单独实测：IDE 用户级装载；registry `Verified=true`。
 > **来源**：官方文档 `antigravity.google/docs/{customization-discovery,rules,skills,hooks,cli/gcli-migration}.md`（2026-12-21 抓取）+ 本机内置文档 `~/.gemini/antigravity/builtin/skills/agy-customizations/docs/{rules,hooks,skills,json_configs}.md`、`.../antigravity_guide/references/{app,cli,ide}.md`（2026-12-21）+ 本机 `~/.gemini/config/`、`~/.gemini/antigravity/` 目录实测 + 本机宿主日志 `/root/.antigravity-hub-server/data/ls-2.42.0.log`（2026-12-22 真机首测：hooks.json schema 解析错误，已修正）。
 > **配套**：[`skill-ecosystem.md`](skill-ecosystem.md) §七（skills 目录，同批新增）· [`../../../ledger/worklog/202612/21-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill.md`](../../../ledger/worklog/202612/21-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill.md)
 
@@ -308,7 +308,7 @@ canary 或官方文档坐实（记在 `progress.json` 待办里）。
 | CLI 额外 | `~/.gemini/antigravity-cli/skills/`、`~/.gemini/skills/`（仅 CLI 最高优先级，App/IDE 不读） |
 | frontmatter | `description` 必填，`name` 可选（缺省取目录名，推荐小写连字符），`disable-slash-command` 可选；未知字段预期忽略（🔴 待 canary） |
 | 目录前缀 | `__rulemux__<name>/` 直接落顶层符合一层扫描；发现名取自 frontmatter（🔴 前缀不影响发现的待 canary 复核） |
-| 生效时机 | App 每轮重读；CLI 新增/改动 skills 需 `/skills reload` 或新会话 |
+| 生效时机 | 会话开始加载（早于 SessionStart hook）；hook 在会话开始后新落盘的 skills 当会话读不到的问题未单独实测（🔴）；CLI 新增/改动 skills 需 `/skills reload` 或新会话 |
 
 ### 8.3 Hooks（只作 sync 触发器，不是规则投递通道）
 

@@ -111,10 +111,11 @@ See §5.2 for the full grouping and matching syntax.
 
 ## 2. Supported scope
 
-rulemux ships **one adapter per agent**. Normally an adapter is only installable once its rules
-directory and hook location have been confirmed by a real canary test; **antigravity is an explicit
-internal-use exception released 2026-12-22 for real-machine testing** (directory/hook locations
-source-verified, loading canary still pending). Today:
+rulemux ships **one adapter per agent**. An adapter is installable once its rules
+directory and hook behavior have been confirmed by a real canary test; antigravity was released
+early for internal real-machine testing on 2026-12-22 and passed that real-machine test the same
+day (App/CLI via SSH: rules & skills load, SessionStart hook triggers, change notice prompts a new
+session; IDE user-level loading not separately tested). Today:
 
 | Agent | Tier | Rules directory | Skills directory | Status |
 |---|---|---|---|---|
@@ -122,7 +123,7 @@ source-verified, loading canary still pending). Today:
 | **workbuddy** | Tier-1 (real copy) | `.codebuddy/rules/` (**shared** with codebuddy, canary-proven 2026-10-09) | `.codebuddy/skills/` (shared with codebuddy); user-level: both dirs written as above | ✅ **Verified — installable** (separate app: own `~/.workbuddy/settings.json` hook, no longer an alias of codebuddy) |
 | claude (Claude Code) | Tier-1 | `.claude/rules/` | not yet | ⚠️ registered, **not verified yet** — cannot be installed |
 | **trae** (Trae CN) | Tier-1 (real copy) | `.trae/rules/` | `.trae/skills/` (workspace, 🔴 pending canary); user-level `~/.trae-cn/skills/` (verified) | ✅ **Verified — installable** (2026-10-09 canary: user-level hook `~/.trae-cn/hooks.json`; the international `~/.trae` build is not wired yet) |
-| **antigravity** (Google Antigravity, App/CLI `agy`/IDE) | Tier-1 (real copy) | `.agents/rules/*.md` (each file needs `trigger: always_on`); user-level `~/.gemini/config/rules/` | `.agents/skills/`; user-level `~/.gemini/config/skills/` | ✅ **Installable** — released 2026-12-22 for internal real-machine testing; rules/skills/hook loading 🔴 pending canary. Hook: `~/.gemini/config/hooks.json` (aliases `agy`, `antigravity-cli`) |
+| **antigravity** (Google Antigravity, App/CLI `agy`/IDE) | Tier-1 (real copy) | `.agents/rules/*.md` (each file needs `trigger: always_on`); user-level `~/.gemini/config/rules/` | `.agents/skills/`; user-level `~/.gemini/config/skills/` | ✅ **Verified — installable** (2026-12-22 real-machine test on App/CLI: rules/skills load, SessionStart hook triggers, change notice prompts a new session; IDE user-level loading not separately tested). Hook: `~/.gemini/config/hooks.json` (aliases `agy`, `antigravity-cli`) |
 | codex | Tier-2 (injection) | none — injects into context | not yet | ⚠️ registered, **not verified yet** |
 | opencode | Tier-2 (injection) | none — injects into context | not yet | ⚠️ registered, **not verified yet** |
 | **dsh** (DeepSeek Harness) | Tier-2 (injection) | none — injects into context | `.dsh/skills/`; user-level `~/.dsh/skills/` | ✅ **Verified — installable**; rules are delivered by a **separate dsh plugin** — install it with `dsh plugin --profile <p> add rulemux-dsh` (rulemux only renders the text with `inject`, and writes nothing into your workspace for rules). Skills are real copies into the native skills dirs, synced by the same plugin at session start (source-verified 2026-10-14 against `deepseek-ai/deepseek-harness`, verified on a real dsh 2026-10-15) |

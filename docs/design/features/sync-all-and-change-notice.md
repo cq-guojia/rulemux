@@ -165,7 +165,7 @@
 - 提示**只挂 SessionStart**，不新增 `UserPromptSubmit`（会累积）。
 - **前置 canary（必须先做）**：坐实 CodeBuddy/WorkBuddy 是否真消费 `hookSpecificOutput.additionalContext`。**未坐实前 `SessionHint`/`HintProtocol` 不写死。**
 - **per-agent 决策落定（2026-10-09，随 `v0.3.0` 封板）**：CodeBuddy/WorkBuddy 经实测确认"会话开始固定快照、不热重载" ⇒ `SessionHint:true` + `HintProtocol` 已写死；**trae 经用户确认"会话开始即读取 `.trae/rules`（首会话即得）" ⇒ `SessionHint` 保持 `false`（不设 `HintProtocol`），无需"请新开会话"提示**——该决策只依赖"会话内加载语义"，与"host 是否渲染 `additionalContext`"无关，故那条 canary 对 trae 不适用。统一原则：**仅对「会话内不重读规则目录」的 agent 开 `SessionHint`**。
-- **Antigravity 决策（2026-12-22 真机实测）**：会话开始先读规则快照、后跑 SessionStart hook（`mp-taro-kit` 首次落盘当会话读不到、第二次才有）⇒ 差一拍成立，`SessionHint:true` + `HintProtocol=antigravity-inject-steps`（`sync --hook` 输出 `{"injectSteps":[{"systemMessage":{"systemMessage":"…"}}]}`）；模型是否按提示先警示用户待真机复核。
+- **Antigravity 决策（2026-12-22 真机实测）**：会话开始先读规则快照、后跑 SessionStart hook（`mp-taro-kit` 首次落盘当会话读不到、第二次才有）⇒ 差一拍成立，`SessionHint:true` + `HintProtocol=antigravity-inject-steps`（`sync --hook` 输出 `{"injectSteps":[{"systemMessage":{"systemMessage":"…"}}]}`）；真机验收通过，模型按提示先警示用户开新会话。
 
 **Tier-2 的通道语义（须明确）**：Tier-2（`inject`）的 stdout 是**规则正文载荷**；§六的 stdout 是**提示协议**。二者**按 agent 互斥**（Tier-2 不走提示），文档与代码都要写清，避免后续混用。
 
