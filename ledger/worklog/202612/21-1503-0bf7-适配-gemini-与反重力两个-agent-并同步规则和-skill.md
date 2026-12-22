@@ -1,7 +1,7 @@
 # 20261221-1503-0bf7-适配-gemini-与反重力两个-agent-并同步规则和-skill: 适配 Gemini 与反重力两个 Agent 并同步规则和 skill
 
 - **Tags**: 适配, Gemini, 反重力, 规则同步, 技能同步
-- **Status**: doing · 2026-12-22 02:55:28 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
+- **Status**: doing · 2026-12-22 06:14:08 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 - **Created**: 2026-12-21 15:03:21 · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6
 
 <!-- Header lines are maintained by the script, fixed order: Tags → Status → Created → Sealed.
@@ -14,7 +14,8 @@
 - 用户 2026-12-21 原话：「新建一个任务。这个任务是要做两个 Agent 的适配：一个是 Gemini，一个是 反重力。需要把我们的规则和 skill 同步到这两个 Agent 上。你建好任务并接了之后，把需求写进去去做调研，一个一个来。先做反重力吧，看看它的文件都放在哪儿，怎么做比较合理，到底是用 hooks 还是用什么方式。」
 - 目标：为 rulemux 增加 **Gemini（Gemini CLI）** 与 **反重力（Google Antigravity）** 两个 agent 适配器，把规则与 skill 同步到这两个 agent，并装上 hook 自动同步/注入。
 - 顺序要求：用户明确说「一个一个来」「先做反重力」。后续实现应先做 `antigravity`，再做 `gemini`。
-- 当前阶段（2026-12-22）：**只完成调研与方案讨论，尚未改任何代码、尚未写正式文档、未获实现授权**；本任务工作区将换新会话继续。
+- 当前阶段（2026-12-22）：**完成调研与方案讨论，4 项决策已拍板，范围收窄为只做 antigravity**；尚未改任何代码、尚未写正式文档。
+- 用户 2026-12-22 追加决策：「Gemini 这次不用去支持了，我们就去做 anti gravity 就行了」⇒ **gemini 适配器整块从本任务移除**；原「先 antigravity 后 gemini」的双适配器计划作废，只实现 `antigravity`。gemini 的调研结论保留在 Process/Conclusion 供将来参考，但不再写实现、不再做 gemini 的 hook/注入/canary。本机核实：`agy` / `antigravity` 均不在 PATH，只有 `~/.gemini/antigravity/`（hub/language_server 2.42.0）与 `~/.gemini/config/`。
 - 术语口径（用户已追问确认）：
   - 「反重力」= Google Antigravity，一套产品含 App（Electron/桌面）、CLI（可执行文件 `agy`）、IDE（独立 IDE 及 IDE 插件）。三者共享一套 customization 体系：工作区 `.agents/` + 全局 `~/.gemini/config/`。
   - 「Gemini」在本任务里指 **Gemini CLI**（终端命令 `gemini`，npm `@google/gemini-cli@0.73.0`）——Google 这边唯一同时具备项目规则、skills、hooks 的本地编程 agent。
@@ -30,43 +31,34 @@
 
 ## To Do
 
-**先决决策（实现前需确认）**
+**先决决策（2026-12-22 已全部拍板 / 作废）**
 
-- [ ] 决策 1：**用户级 skills 落点怎么选**。
-  - 方案 A：Gemini CLI 和反重力共用 `~/.agents/skills/`。覆盖：Gemini CLI、反重力 App、反重力 CLI；**不覆盖反重力 IDE**（IDE 只读 `~/.gemini/config/skills/`）。需要调整 `SharingUserDirs`（它现在要求两家的 `UserRulesDirs` 和 `UserSkillsDirs` 两组数组都完全相同，才会按共享并集处理；Gemini 没有用户级 rules 目录、反重力有 `~/.gemini/config/rules`，所以现在不会判定为共享）。
-  - 方案 B：各用原生目录。Gemini CLI 写 `~/.gemini/skills/`（Gemini CLI 和反重力 CLI 都会读）；反重力写 `~/.gemini/config/skills/`（覆盖 App/CLI/IDE）。可同时保留工作区级共享 `.agents/skills/`。代价：用户盘上有两份不同路径的副本；反重力 CLI 会同时看到两份同名技能（按优先级去重，但物理上重复）。
-  - 方案 C：只做工作区 skills（`.agents/skills/`，两边全表面都覆盖），用户级不写。不推荐，损失现有用户级能力。
-  - 待用户拍板。
-- [ ] 决策 2：是否需要覆盖 **反重力 IDE**（会影响决策 1）。目前本机只看到 `~/.gemini/antigravity/`（hub/language_server 2.42.0），没有 `agy` 可执行文件在 PATH。
-- [ ] 决策 3：**正式外部事实文档落点**——按项目规则应回写 `docs/design/external/agent-rules-dirs.md`（新增 Antigravity / Gemini CLI 两节）或新建专门文档；用户尚未授权写正式文档，实现前确认。
-- [ ] 决策 4：Gemini 的 SessionStart hook 里同时做「skills 同步 + 规则注入」的具体命令形态（一条组合命令 / 新增组合子命令 / hook 调 sync 后 inject），以及是否给 Gemini 加 `SessionHint`。
+- [x] 决策 1：**用户级 skills 落点 → 方案 B（各用原生目录）**。本任务范围收窄后只剩 antigravity 一家：用户级写 `~/.gemini/config/skills/`（覆盖 App/CLI/IDE 三端），工作区写 `.agents/skills/`。`SharingUserDirs` **不用改**（没有第二家共享用户级目录，并集防互删问题不存在）。两份副本/CLI 看到双份的代价随 gemini 移除而消失。
+  - 已否决：方案 A（共用 `~/.agents/skills/`，IDE 读不到 + 要改 `SharingUserDirs`）；方案 C（只做工作区，损失用户级能力）。
+- [x] 决策 2：**覆盖反重力 IDE → 是**。方案 B 写的 `~/.gemini/config/skills/` 正是 IDE 唯一认的用户级路径，天然覆盖；本机无 `agy`/`antigravity` 可执行文件，IDE 端只做路径级坐实，真机装载待用户自验。
+- [x] 决策 3：**授权写正式外部事实文档 → 已授权**。回写 `docs/design/external/agent-rules-dirs.md` 与 `skill-ecosystem.md`，只写 Antigravity 一节（gemini 已砍，不写它的节），标适用版本 Antigravity language_server 2.42.0；跟实现同一提交。
+- [x] 决策 4：Gemini 的组合 hook 命令形态 / `SessionHint` → **作废**（gemini 从本任务移除，无需决定）。
 
-**实现与验证（先 antigravity，后 gemini）**
+**实现与验证（本任务只做 antigravity；gemini 已移除）**
 
 - [ ] `antigravity` 适配器实现：
   - [ ] registry 新增 `antigravity` 条目（Aliases 可含 `antigravity-cli` / `agy`；见下方「建议 registry 字段」）
   - [ ] 规则落盘 frontmatter 支持：`trigger: always_on`（不能复用 `alwaysApply: true`）
-  - [ ] skills 目录同步（工作区 `.agents/skills`；用户级按决策 1）
+  - [ ] skills 目录同步（工作区 `.agents/skills`；用户级 `~/.gemini/config/skills`，决策 1 方案 B）
   - [ ] hooks 新增 `antigravity` style：`~/.gemini/config/hooks.json` 顶层命名空间（如 `"rulemux"`）内 `SessionStart` 扁平 handler 数组；安装/检查/刷新/卸载都要保留文件内 Hindsight 等其他 hook；无变化时输出 `{}`
   - [ ] `hookWorkspace` 增加 `workspacePaths` 兜底；确认 hook 进程 cwd 是 `~/.gemini/config` 而不是工作区
-  - [ ] 同步并集逻辑：如果与 `gemini` 共用 `.agents/skills`，`SharingSkillsDir` 会自动按同值并集（无需改）；用户级若共用需调 `SharingUserDirs`
+  - [ ] 并集逻辑：`SharingSkillsDir` 现有同值并集可直接用；`SharingUserDirs` 不用改（gemini 移除后无第二家共享用户级目录，决策 1）
   - [ ] `SessionHint=false`、`HintProtocol=""`（规则每轮热重读，不需要提示）
   - [ ] 真机 canary：`.agents/rules/*.md` 带 `trigger: always_on` 是否被加载；skills 是否发现；全局 SessionStart hook 是否触发；重复加载检查；`Verified` 只能在 canary 通过后改 true（当前 `Supported()` / `inject` 只放行 `Verified=true`，见 `internal/agents/registry.go`、`internal/cmd/inject.go`）
-- [ ] `gemini` 适配器实现：
-  - [ ] registry 新增 `gemini` 条目（Tier-2；`RulesDir=""`；skills 目录见决策 1）
-  - [ ] hooks 落点 `~/.gemini/settings.json` 的 `hooks.SessionStart`（嵌套 schema；timeout 毫秒默认 60000；安装时保留 settings.json 其他配置）
-  - [ ] 规则注入：现有 `internal/cmd/inject.go` 只输出纯文本，需要包成 Gemini 的严格 JSON：`{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"…"}}`（可复用 `ProtocolSessionStartAdditionalContext` 思路，但 `inject` 当前不读 hook stdin、不包 JSON，需要改/加协议）
-  - [ ] hook 中取工作区：Gemini 提供环境变量 `GEMINI_PROJECT_DIR` / `GEMINI_CWD` / `GEMINI_SESSION_ID`，stdin 有 `cwd` / `session_id` / `transcript_path` / `hook_event_name`；不能只依赖进程 cwd
-  - [ ] 同一个 SessionStart 里同时完成 skills 同步（`rulemux sync --hook --agent gemini`）与规则注入；注意 Gemini 要求 stdout 只能是最终 JSON，普通文本会解析失败，日志/同步报告必须走 stderr
-  - [ ] 真机 canary：SessionStart 注入是否生效、skills 是否发现、skills 同步是否触发、strict JSON 是否被接受、不写 GEMINI.md 是否无双份
-- [ ] 两个适配器完成后：`go build ./...`、`go vet ./...`、`go test ./...` 全绿；发布类改动跑 `scripts/smoke.sh`；按项目规则更新 `README.md`、`docs/design/external/`、`docs/design/features/agent-onboarding.md`（如涉及）并同一提交；更新台账进度。
+- [x] ~~`gemini` 适配器实现~~ —— **2026-12-22 用户决定本任务不做 gemini，整块作废**（调研结论保留，不再写代码/hook/注入/canary）。
+- [ ] 收尾检查与提交：`go build ./...`、`go vet ./...`、`go test ./...` 全绿；发布类改动跑 `scripts/smoke.sh`；把 Antigravity 外部事实回写 `docs/design/external/`（决策 3 已授权）、按需更新 `README.md` / `docs/design/features/agent-onboarding.md`，跟实现同一提交；更新台账进度。
 
 **建议 registry 字段（调研结论，非最终定稿）**
 
 | Agent | Tier | RulesDir | UserRulesDirs | SkillsDir | UserSkillsDirs | HookFile / Style | 其他 |
 |---|---|---|---|---|---|---|---|
-| `antigravity` | Tier1 | `.agents/rules` | `~/.gemini/config/rules` | `.agents/skills` | 待决策 1（`~/.gemini/config/skills` 或共用 `~/.agents/skills`） | `~/.gemini/config/hooks.json`，`HookAbs=true`，新 `Style="antigravity"` | frontmatter 需 `trigger: always_on`（不能只用现有 bool 头）；`SessionHint=false`；`Verified=false` 待 canary |
-| `gemini` | Tier2 | `""` | 无 | `.agents/skills`（与 antigravity 共用）或 `.gemini/skills` | 待决策 1（`~/.gemini/skills` 或共用 `~/.agents/skills`） | `~/.gemini/settings.json`，`HookAbs=true`，嵌套 hook style（可复用 Claude JSON 形态，注意 timeout 毫秒） | 规则走 SessionStart 注入，需 Gemini JSON additionalContext 包装；`Verified=false` 待 canary |
+| `antigravity`（本任务实现） | Tier1 | `.agents/rules` | `~/.gemini/config/rules` | `.agents/skills` | `~/.gemini/config/skills`（决策 1 = B） | `~/.gemini/config/hooks.json`，`HookAbs=true`，新 `Style="antigravity"` | frontmatter 需 `trigger: always_on`（不能只用现有 bool 头）；`SessionHint=false`；`Verified=false` 待 canary |
+| ~~`gemini`~~ | — | — | — | — | — | — | 2026-12-22 决定本任务不做，整块作废；原调研结论见 Process/Conclusion |
 
 ## Next
 
@@ -80,10 +72,10 @@
      - `internal/cmd/inject.go`：当前只输出纯文本，不读 hook stdin；Gemini 需要 JSON 包装 + hook 载荷/环境变量取工作区。
      - `internal/cmd/flags.go`：`hookWorkspace` 已读载荷 `cwd`（约 L75-L102），可补 `workspacePaths`。
      - `internal/hooks/install.go`：现有 style（claude / trae / json / codex / external）的安装、检查、刷新、卸载逻辑；新增 `antigravity` style 与 Gemini 的 settings.json 嵌套 hook 形态。
-2. **向用户确认 To Do 里的 4 个决策**（尤其用户级 skills 落点、是否覆盖 Antigravity IDE、是否授权写 `docs/design/external/`、Gemini 组合 hook 命令），确认后先做 `antigravity`。
-3. **实现 `antigravity`**（按上文实现清单），跑 build/vet/test，再按 `docs/design/features/verification.md` 做真机 canary；canary 通过后把 `Verified` 改 true，并把外部事实回写到 `docs/design/external/`（若获授权）。
-4. **实现 `gemini`**，同样跑测试 + canary + 文档回写。
-5. **收尾检查**：核对每类内容只有一条投递通道（见防重复加载规矩）；确认没有写 `GEMINI.md` / `AGENTS.md` / `~/.gemini/GEMINI.md`；确认 skills 共享并集不会互删；确认 hooks 各只装一处；更新台账并记 `progress log`。
+2. **决策已全部拍板（2026-12-22）**，无需再问：决策 1=B（用户级 `~/.gemini/config/skills/`）、决策 2=覆盖 IDE、决策 3=授权写 `docs/design/external/`、决策 4=作废（gemini 移除）。
+3. **实现 `antigravity`**（按上文实现清单），跑 build/vet/test，再按 `docs/design/features/verification.md` 做真机 canary；canary 通过后把 `Verified` 改 true，并把 Antigravity 外部事实回写到 `docs/design/external/`（已授权，同一提交）。
+4. ~~实现 `gemini`~~ —— 已从本任务移除，不做。
+5. **收尾检查**：核对每类内容只有一条投递通道（见防重复加载规矩）；确认没有写 `GEMINI.md` / `AGENTS.md` / `~/.gemini/GEMINI.md`；确认 hooks 只装一处；更新台账并记 `progress log`。
 
 ## Process
 
@@ -260,7 +252,8 @@ Google 这边有几个不同东西，不能混为一谈：
   4. 能复用：同一份规则/skill 内容源、工作区 skills `.agents/skills/`（两边都读）；用户级 skills 只能有条件共用（`~/.agents/skills/` 覆盖 Gemini CLI + 反重力 App/CLI，不覆盖反重力 IDE）；规则文件投递与 hooks 配置**不能复用**，且**不能合并成一个 adapter**。
   5. 防重复加载：反重力只写 `.agents/rules` + `~/.gemini/config/rules`，不写任何 `GEMINI.md`/`AGENTS.md`；Gemini 只走 SessionStart 注入，不写 `GEMINI.md`；skills 每层只放一份；hooks 各装各的文件。
   6. rulemux 现有能力：用户级 skills **已支持**（`UserSkillsDirs` + `scope="user"` + `syncRun` 四类目录）；`SharingSkillsDir` 支持工作区同值共享；`SharingUserDirs` 需调整才能支持用户级按域共享；`engine.Sync` 的 frontmatter 目前只有 `alwaysApply: true` 一种；`inject` 目前输出纯文本、不读 hook 载荷。
-- 未完成：**未改任何代码、未改正式文档、未做 canary**；待新会话先确认 To Do 里的 4 个决策，再按「先 antigravity 后 gemini」实现。
+- 2026-12-22 范围收窄（用户原话「Gemini 这次不用去支持了，我们就去做 anti gravity 就行了」）：**本任务只实现 `antigravity`，gemini 整块移除**（第 4 项决策作废、实现清单勾掉、registry 表标注作废）。4 项决策结论：①用户级 skills 方案 B → `~/.gemini/config/skills/`（IDE 三端覆盖），`SharingUserDirs` 不用改；②覆盖 IDE；③授权回写 `docs/design/external/`（只写 Antigravity 节，标 2.42.0）；④作废。
+- 未完成：**未改任何代码、未改正式文档、未做 canary**；下一步按更新后的 Next 实现 `antigravity`。本机无 `agy` 可执行文件，IDE 端只能路径级坐实、真机装载待用户自验。
 
 ## Execution Log
 
@@ -271,3 +264,4 @@ Google 这边有几个不同东西，不能混为一谈：
 - 2026-12-21 15:10:32 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · Gemini CLI 调研完成：无 rules 目录（只有 GEMINI.md，Tier-2 注入），skills 支持 .gemini/skills 与 .agents/skills、~/.gemini/skills 与 ~/.agents/skills，hooks 在 ~/.gemini/settings.json（嵌套 schema、timeout 毫秒、additionalContext），与反重力 hooks 文件/协议不同；结论：不能合并成一个 adapter，两个独立注册项，工作区 skills 可共用 .agents/skills
 - 2026-12-21 15:14:40 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 补齐口径与规划：Gemini 指 Gemini CLI（App 无规则/技能/hook 机制）；规划拆成 antigravity(Tier-1 rules/skills) + gemini(Tier-2 注入+skills)，skills 工作区共用 .agents/skills，用户级 ~/.agents/skills 可共用但反重力 IDE 不读需取舍，规则/hooks 不可复用且明确避免写 GEMINI.md 造成双份加载
 - 2026-12-22 02:55:28 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 按用户要求把全部调研结论、口径澄清、复用矩阵、防重复加载规矩、rulemux 现有能力/代码改动点、4 个待决策项和实现顺序详细写入过程文档，供新会话接手；未改代码/正式文档
+- 2026-12-22 06:14:08 · log · @GuoJia-Agent · 8d557c6d-7c93-43ac-8c73-5d623e82e1c6 · 用户拍板 4 项决策并把范围收窄为只做 antigravity：决策1=B(用户级 ~/.gemini/config/skills，SharingUserDirs 不用改)、决策2=覆盖 IDE、决策3=授权回写 docs/design/external(只写 Antigravity 节)、决策4=作废(移除 gemini)；已更新 worklog 前五节(Background/To Do/Next/Conclusion)，未改代码/正式文档
