@@ -798,19 +798,47 @@ type hookPayload struct {
 	HookSpecificOutput hookOutput `json:"hookSpecificOutput"`
 }
 
+// antigravitySystemMessage 对应 Antigravity SessionStart 的 injectSteps 步骤：
+// {"injectSteps":[{"systemMessage":{"systemMessage":"…"}}]}。
+type antigravitySystemMessage struct {
+	SystemMessage struct {
+		SystemMessage string `json:"systemMessage"`
+	} `json:"systemMessage"`
+}
+
+type antigravityHookPayload struct {
+	InjectSteps []antigravitySystemMessage `json:"injectSteps"`
+}
+
 // emitChangeNotice 按宿主协议把「变化提示」写到 w（hook 路径下传 os.Stdout）。
 //
-// 协议：{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"…"}}
-// 已由本机 Hindsight 的 SessionStart 钩子实证（见设计 §六）。
+// 协议：
+//   - session-start-additional-context（Claude 系）：
+//     {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"…"}}
+//   - antigravity-inject-steps（Antigravity）：
+//     {"injectSteps":[{"systemMessage":{"systemMessage":"…"}}]}
+//
 // 不认识的协议**宁可不提示**，也不向 stdout 乱注入。
 func emitChangeNotice(w io.Writer, protocol string) {
-	if protocol != agents.ProtocolSessionStartAdditionalContext {
+	var (
+		b   []byte
+		err error
+	)
+	switch protocol {
+	case agents.ProtocolSessionStartAdditionalContext:
+		b, err = json.Marshal(hookPayload{HookSpecificOutput: hookOutput{
+			HookEventName:     "SessionStart",
+			AdditionalContext: changeNotice,
+		}})
+	case agents.ProtocolAntigravityInjectSteps:
+		var p antigravityHookPayload
+		step := antigravitySystemMessage{}
+		step.SystemMessage.SystemMessage = changeNotice
+		p.InjectSteps = []antigravitySystemMessage{step}
+		b, err = json.Marshal(p)
+	default:
 		return
 	}
-	b, err := json.Marshal(hookPayload{HookSpecificOutput: hookOutput{
-		HookEventName:     "SessionStart",
-		AdditionalContext: changeNotice,
-	}})
 	if err != nil {
 		return
 	}

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -242,6 +243,59 @@ func TestSyncStdoutContract(t *testing.T) {
 	})
 	if third != "" {
 		t.Fatalf("手动路径不该输出协议，实得 %q", third)
+	}
+}
+
+// TestSyncStdoutContractAntigravity 校验 Antigravity 的变化提示协议：
+//   - hook 路径 + 有变化 ⇒ stdout 输出一条 {"injectSteps":[{"systemMessage":{"systemMessage":"…"}}]}；
+//   - 无变化 ⇒ stdout 为空。
+func TestSyncStdoutContractAntigravity(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("HOME", filepath.Join(tmp, "home"))
+	t.Setenv("RULEMUX_STATE_DIR", filepath.Join(tmp, "state"))
+	ws := filepath.Join(tmp, "ws")
+	if err := os.MkdirAll(ws, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(tmp, "a.md")
+	if err := os.WriteFile(src, []byte("# a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := writeConfig(t, tmp, "[[source]]\npath = \""+src+"\"\n")
+	hookArgs := []string{"--config", cfgPath, "--workspace", ws, "--hook", "--agent", "antigravity"}
+
+	first := captureStdout(t, func() {
+		if code := Sync(hookArgs); code != 0 {
+			t.Fatalf("antigravity hook sync 应成功，实得 %d", code)
+		}
+	})
+	if strings.Contains(first, `"hookSpecificOutput"`) {
+		t.Fatalf("antigravity 不应输出 Claude 系协议，实得 %q", first)
+	}
+	if strings.Count(strings.TrimSpace(first), "\n") != 0 {
+		t.Fatalf("协议应恰好一条，实得 %q", first)
+	}
+	var p struct {
+		InjectSteps []struct {
+			SystemMessage struct {
+				SystemMessage string `json:"systemMessage"`
+			} `json:"systemMessage"`
+		} `json:"injectSteps"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(first)), &p); err != nil {
+		t.Fatalf("stdout 应为合法 JSON: %v (%q)", err, first)
+	}
+	if len(p.InjectSteps) != 1 || !strings.Contains(p.InjectSteps[0].SystemMessage.SystemMessage, "rulemux") {
+		t.Fatalf("injectSteps 应含一条变化提示，实得 %+v", p)
+	}
+
+	second := captureStdout(t, func() {
+		if code := Sync(hookArgs); code != 0 {
+			t.Fatalf("第二次 antigravity hook sync 应成功，实得 %d", code)
+		}
+	})
+	if second != "" {
+		t.Fatalf("无变化时 stdout 必须为空，实得 %q", second)
 	}
 }
 

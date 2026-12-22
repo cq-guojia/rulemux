@@ -269,6 +269,10 @@ func TestAntigravityRegistry(t *testing.T) {
 	if !a.Verified || !IsSupported("antigravity") {
 		t.Error("antigravity must be released (Verified=true) for internal real-machine test")
 	}
+	// 会话开始固定快照、hook 后写 ⇒ 需要变化提示（2026-12-22 真机实测）
+	if !a.SessionHint || a.HintProtocol != ProtocolAntigravityInjectSteps {
+		t.Errorf("SessionHint/HintProtocol = %v/%q, want true/%q", a.SessionHint, a.HintProtocol, ProtocolAntigravityInjectSteps)
+	}
 	// 别名可查
 	for _, alias := range []string{"agy", "antigravity-cli"} {
 		if got, ok := Get(alias); !ok || got.ID != "antigravity" {

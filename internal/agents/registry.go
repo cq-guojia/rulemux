@@ -113,6 +113,14 @@ const TriggerAlwaysOnFrontmatter = "---\ntrigger: always_on\n---\n"
 // 已由本机 Hindsight 的 codebuddy-sessionstart-hook.js 实证（见设计 §六）。
 const ProtocolSessionStartAdditionalContext = "session-start-additional-context"
 
+// ProtocolAntigravityInjectSteps 是 Antigravity SessionStart 的注入协议：stdout 输出
+//
+//	{"injectSteps":[{"systemMessage":{"systemMessage":"…"}}]}
+//
+// 宿主对 stdout 按 protojson 严格解析（未知顶层键会解析失败并 fail open）；无变化时
+// 输出空（见 docs/design/external/agent-rules-dirs.md §八）。
+const ProtocolAntigravityInjectSteps = "antigravity-inject-steps"
+
 // registry 是当前支持的全部 agent。
 var registry = []Agent{
 	{
@@ -310,9 +318,10 @@ var registry = []Agent{
 		Style:    "antigravity",
 		// 规则头用 trigger: always_on，不能复用 CodeBuddy 的 alwaysApply:true（缺失/非法会被静默丢弃）。
 		RuleFrontmatter: TriggerAlwaysOnFrontmatter,
-		// 规则每轮对话前重读（App/CLI），不需要「请开新会话」提示。
-		SessionHint:  false,
-		HintProtocol: "",
+		// 2026-12-22 真机实测：会话开始即固定规则快照（先读快照、后跑 SessionStart hook），
+		// 首次落盘/更新本会话读不到、下个会话才生效 ⇒ 差一拍成立，需要变化提示。
+		SessionHint:  true,
+		HintProtocol: ProtocolAntigravityInjectSteps,
 		// 目录/hook 落点已由官方文档 + 本机 2.42.0 内置文档核实；真机 canary（暗号装载 /
 		// trigger frontmatter 被读 / hook 触发 / IDE 用户级装载）本机尚无法跑（无 agy）。
 		// 2026-12-22 用户拍板：内部自用先行放行（Verified=true）供真机实测，有问题回头改；
