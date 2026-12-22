@@ -35,6 +35,8 @@ func Install(a agents.Agent, workspace, display string) (string, error) {
 		return path, installJSON(path, a, display)
 	case "codex":
 		return path, installCodex(path, a.ID)
+	case "antigravity":
+		return path, installAntigravity(path, a, display)
 	case "external":
 		// 宿主侧配置不由 rulemux 安装（如 dsh 的 Cordis 插件走宿主自己的 `dsh plugin add`）。
 		return path, fmt.Errorf("%w: %s", ErrHookExternal, a.ID)
@@ -118,6 +120,60 @@ func installJSON(path string, a agents.Agent, display string) error {
 	return err
 }
 
+// antigravityHandler 构造一条 Antigravity SessionStart 扁平 handler。
+// schema：顶层 SessionStart 是 handler 数组，元素 {type,command,timeout}；timeout 单位为秒。
+// 参数必须写进 command 整串（宿主只执行 command、丢弃 args，见 TargetCommand 注释）。
+func antigravityHandler(a agents.Agent, display string) map[string]interface{} {
+	return map[string]interface{}{
+		"type":    "command",
+		"command": TargetCommandFor(a, display),
+		"timeout": 30,
+	}
+}
+
+// installAntigravity 在 ~/.gemini/config/hooks.json 顶层写入 rulemux 的 SessionStart handler。
+// 与 claude/trae 的嵌套 hooks.SessionStart 不同：这里是顶层扁平数组；文件里其它顶层键
+// （如 Hindsight 的钩子）一律保留，只剔除我们自己的旧条目（规范 ID + 全部别名）。
+// create=true 允许建目录/文件（显式安装）；create=false 时文件不存在就跳过（刷新路径）。
+func writeAntigravity(path string, a agents.Agent, display string, create bool) (changed bool, err error) {
+	doc, err := loadHookJSON(path)
+	if err != nil {
+		return false, err
+	}
+	if doc == nil {
+		if !create {
+			return false, nil // 刷新不创建文件/目录
+		}
+		doc = map[string]interface{}{}
+	}
+	list, _ := doc["SessionStart"].([]interface{})
+	if installed, cur := inspectSessionStart(list, a); installed && cur == TargetCommandFor(a, display) {
+		return false, nil // 幂等：已是最新，一个字节都不写
+	}
+	list = dropRulemuxHooks(list, a.MatchIDs())
+	list = append(list, antigravityHandler(a, display))
+	doc["SessionStart"] = list
+	b, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return false, err
+	}
+	b = append(b, '\n')
+	if create {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return false, err
+		}
+	}
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func installAntigravity(path string, a agents.Agent, display string) error {
+	_, err := writeAntigravity(path, a, display, true)
+	return err
+}
+
 // Inspect 报告该 agent 在宿主配置里的钩子现状（只读，不写盘）。
 //
 // installed=true 表示文件里已存在我们针对该 agent 的钩子（含旧格式、含 workbuddy 这类
@@ -134,8 +190,19 @@ func Inspect(path string, a agents.Agent) (installed bool, command string, err e
 	if err != nil || doc == nil {
 		return false, "", err
 	}
-	installed, command = inspectSessionStart(sessionStartList(doc), a)
+	installed, command = inspectSessionStart(sessionStartFor(doc, a), a)
 	return installed, command, nil
+}
+
+// sessionStartFor 按 agent 的 hook schema 取 SessionStart handler 列表：
+// claude/trae/json 是 doc.hooks.SessionStart（分组数组）；antigravity 是顶层 doc.SessionStart
+// （扁平 handler 数组，见 docs/design/external/agent-rules-dirs.md）。
+func sessionStartFor(doc map[string]interface{}, a agents.Agent) []interface{} {
+	if a.Style == "antigravity" {
+		list, _ := doc["SessionStart"].([]interface{})
+		return list
+	}
+	return sessionStartList(doc)
 }
 
 // Refresh 只把「已存在的自家钩子条目」重写成当前目标命令，其余一律不动：
@@ -153,12 +220,15 @@ func Refresh(path string, a agents.Agent) (changed bool, err error) {
 	if err != nil || doc == nil {
 		return false, err
 	}
-	list := sessionStartList(doc)
+	list := sessionStartFor(doc, a)
 	if installed, cur := inspectSessionStart(list, a); installed {
 		// 沿用文件里已有的 --agent 标识（workbuddy 仍是 workbuddy），只在命令结构上归一。
 		display := AgentTokenOf(cur)
 		if cur == TargetCommandFor(a, display) {
 			return false, nil
+		}
+		if a.Style == "antigravity" {
+			return writeAntigravity(path, a, display, false)
 		}
 		return writeHookJSON(path, a, false, display)
 	}
@@ -168,7 +238,7 @@ func Refresh(path string, a agents.Agent) (changed bool, err error) {
 // checkRefreshable 报告该 agent 是否支持「解析 + 刷新」自家钩子条目。
 func checkRefreshable(a agents.Agent) error {
 	switch a.Style {
-	case "claude", "trae", "json":
+	case "claude", "trae", "json", "antigravity":
 		return nil
 	case "external":
 		// 宿主侧配置由宿主自己的插件命令安装，rulemux 不解析、不刷新、不误改。
@@ -286,11 +356,16 @@ func inspectSessionStart(list []interface{}, a agents.Agent) (installed bool, co
 	return false, ""
 }
 
-// firstCommandLine 返回一个 SessionStart 分组里第一条钩子的完整命令行。
+// firstCommandLine 返回一条 SessionStart 条目的完整命令行。
+// 同时认两种形态：claude/trae/json 的分组（{matcher,hooks:[...]}，取第一条），
+// 以及 antigravity 的扁平 handler（{type,command,timeout}，直接取 command）。
 func firstCommandLine(g interface{}) (string, bool) {
 	gm, ok := g.(map[string]interface{})
 	if !ok {
 		return "", false
+	}
+	if line, ok := commandLineOf(gm); ok {
+		return line, true // 扁平 handler：本身就是 command
 	}
 	hs, ok := gm["hooks"].([]interface{})
 	if !ok {
@@ -333,19 +408,23 @@ func isRulemuxHookFor(g interface{}, ids []string) bool {
 	if !ok {
 		return false
 	}
-	hs, ok := gm["hooks"].([]interface{})
-	if !ok {
-		return false
+	// 扁平 handler（antigravity）与分组（claude/trae/json）都归到同一组待查命令行。
+	var lines []string
+	if line, ok := commandLineOf(gm); ok {
+		lines = append(lines, line)
 	}
-	for _, h := range hs {
-		hm, ok := h.(map[string]interface{})
-		if !ok {
-			continue
+	if hs, ok := gm["hooks"].([]interface{}); ok {
+		for _, h := range hs {
+			hm, ok := h.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			if line, ok := commandLineOf(hm); ok {
+				lines = append(lines, line)
+			}
 		}
-		line, ok := commandLineOf(hm)
-		if !ok {
-			continue
-		}
+	}
+	for _, line := range lines {
 		fields := strings.Fields(line)
 		if len(fields) == 0 || filepath.Base(fields[0]) != "rulemux" {
 			continue
@@ -415,6 +494,8 @@ func Uninstall(a agents.Agent, workspace string) error {
 	switch a.Style {
 	case "claude", "trae", "json":
 		return uninstallJSON(path, a)
+	case "antigravity":
+		return uninstallAntigravity(path, a)
 	case "codex":
 		return uninstallCodex(path, a.ID)
 	case "external":
@@ -457,6 +538,41 @@ func uninstallJSON(path string, a agents.Agent) error {
 		hooksMap["SessionStart"] = kept
 	}
 	doc["hooks"] = hooksMap
+	out, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return err
+	}
+	out = append(out, '\n')
+	return os.WriteFile(path, out, 0o644)
+}
+
+// uninstallAntigravity 从顶层 SessionStart 数组剔除 rulemux 的扁平 handler，
+// 保留文件里其它顶层键与其它 handler；文件不存在/空/无相关条目时都是幂等空操作。
+func uninstallAntigravity(path string, a agents.Agent) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if len(strings.TrimSpace(string(b))) == 0 {
+		return nil
+	}
+	var doc map[string]interface{}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return fmt.Errorf("parse hook config %s: %w", path, err)
+	}
+	list, ok := doc["SessionStart"].([]interface{})
+	if !ok {
+		return nil
+	}
+	kept := dropRulemuxHooks(list, a.MatchIDs())
+	if len(kept) == 0 {
+		delete(doc, "SessionStart")
+	} else {
+		doc["SessionStart"] = kept
+	}
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return err

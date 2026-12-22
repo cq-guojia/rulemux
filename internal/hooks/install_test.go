@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/cq-guojia/rulemux/internal/agents"
@@ -525,4 +526,116 @@ func hookCommand(t *testing.T, group interface{}) (string, bool) {
 	cmd, _ := hm["command"].(string)
 	_, hasArgs := hm["args"]
 	return cmd, hasArgs
+}
+
+// antigravity 测试用 agent：顶层 SessionStart 扁平数组、timeout 秒。
+var antigravity = agents.Agent{
+	ID:      "antigravity",
+	Aliases: []string{"antigravity-cli", "agy"},
+	Tier:    agents.Tier1,
+	Style:   "antigravity",
+}
+
+func loadAntigravityList(t *testing.T, path string) []interface{} {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]interface{}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := doc["SessionStart"].([]interface{})
+	return list
+}
+
+// TestAntigravityInstall_WritesFlatHandler 校验顶层 SessionStart 扁平 handler：
+// command 整串 + type + timeout（秒），不是 claude 那种嵌套分组。
+func TestAntigravityInstall_WritesFlatHandler(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hooks.json")
+	if err := installAntigravity(path, antigravity, ""); err != nil {
+		t.Fatalf("installAntigravity: %v", err)
+	}
+	list := loadAntigravityList(t, path)
+	if len(list) != 1 {
+		t.Fatalf("want 1 SessionStart handler, got %d", len(list))
+	}
+	h, ok := list[0].(map[string]interface{})
+	if !ok {
+		t.Fatalf("handler is not object: %v", list[0])
+	}
+	if h["type"] != "command" {
+		t.Errorf("type = %v, want command", h["type"])
+	}
+	if h["command"] != "rulemux sync --hook --agent antigravity" {
+		t.Errorf("command = %v", h["command"])
+	}
+	if h["timeout"] != float64(30) {
+		t.Errorf("timeout = %v, want 30 (seconds)", h["timeout"])
+	}
+}
+
+// TestAntigravityInstall_KeepsOtherTopLevelKeys 校验文件里其它工具（Hindsight）的顶层键原样保留。
+func TestAntigravityInstall_KeepsOtherTopLevelKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hooks.json")
+	seed := `{"SessionStart":[{"type":"command","command":"node /hindsight.js"}],"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"echo hi"}]}]}`
+	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := installAntigravity(path, antigravity, ""); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	var doc map[string]interface{}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc["PreToolUse"]; !ok {
+		t.Error("PreToolUse top-level key was dropped")
+	}
+	list := loadAntigravityList(t, path)
+	if len(list) != 2 {
+		t.Fatalf("want 2 handlers (hindsight kept + rulemux), got %d", len(list))
+	}
+}
+
+// TestAntigravityRefreshAndUninstall 校验自愈只改自家条目、卸载只删自家条目、保留别人。
+func TestAntigravityRefreshAndUninstall(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hooks.json")
+	if err := installAntigravity(path, antigravity, ""); err != nil {
+		t.Fatal(err)
+	}
+	// 已是最新 ⇒ Refresh 不写盘
+	if changed, err := Refresh(path, antigravity); err != nil || changed {
+		t.Fatalf("Refresh should be no-op: changed=%v err=%v", changed, err)
+	}
+	// 旧格式（缺 --hook）应被自愈补上
+	b, _ := os.ReadFile(path)
+	old := strings.ReplaceAll(string(b), "rulemux sync --hook --agent antigravity", "rulemux sync --agent antigravity")
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := Refresh(path, antigravity); err != nil || !changed {
+		t.Fatalf("Refresh should rewrite old format: changed=%v err=%v", changed, err)
+	}
+	list := loadAntigravityList(t, path)
+	if len(list) != 1 {
+		t.Fatalf("want 1 handler after refresh, got %d", len(list))
+	}
+	// 加别人的 handler 后卸载：只删 rulemux 那条
+	if err := os.WriteFile(path, []byte(`{"SessionStart":[{"type":"command","command":"rulemux sync --hook --agent antigravity"},{"type":"command","command":"node /other.js"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := uninstallAntigravity(path, antigravity); err != nil {
+		t.Fatal(err)
+	}
+	list = loadAntigravityList(t, path)
+	if len(list) != 1 {
+		t.Fatalf("want 1 handler after uninstall (other kept), got %d", len(list))
+	}
+	h, _ := list[0].(map[string]interface{})
+	if h["command"] != "node /other.js" {
+		t.Errorf("other handler not preserved: %v", h["command"])
+	}
 }

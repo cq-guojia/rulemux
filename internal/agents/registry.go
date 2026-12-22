@@ -78,12 +78,18 @@ type Agent struct {
 	HookFileBase string
 	// Style 是钩子配置的写入风格：claude / trae / json（均为 JSON）或 codex（TOML）。
 	Style string
-	// Verified 表示「规则目录 / 钩子落点」是否已经官方核实。未核实的在 doctor 里标 ⚠，
-	// 需按 features/verification.md 的 canary 法实测坐实后才可当实现依据。
+	// Verified 表示「规则目录 / 钩子落点」已经核实并允许安装/同步（doctor 不标 ⚠）。
+	// 默认需按 features/verification.md 的 canary 法实测坐实；用户明确放行内部自用时可先置 true，
+	// 此时未坐实的装载行为仍须在 Note / 外部文档标 🔴，不能写成已验证事实。
 	Verified bool
 	// NeedsFrontmatter 表示落盘文件必须带 alwaysApply:true 的 YAML 头，该 agent 才会在
 	// 会话开始自动加载规则（CodeBuddy/WorkBuddy 实测如此）。Tier-2 无意义。
+	// 若 RuleFrontmatter 非空则优先用它（头内容因 agent 而异，如 Antigravity 的 trigger: always_on）。
 	NeedsFrontmatter bool
+	// RuleFrontmatter 是该 agent 规则落盘时必须前置的 YAML 头（含首尾 --- 与换行）。
+	// 空 = 用 NeedsFrontmatter 决定的默认头；非空 = 直接前置这段字符串。
+	// 目前只有 Antigravity 用（TriggerAlwaysOnFrontmatter）。
+	RuleFrontmatter string
 	// SessionHint 表示该 agent 的会话钩子在「规则确有变化」时应给模型注入一句话
 	// （提示用户重开会话生效）。前提：该 agent 在会话内**不会**重读规则目录 ——
 	// 若某家会热重载，就应保持 false（见设计 §六「per-agent」）。
@@ -93,6 +99,11 @@ type Agent struct {
 	// Note 备注。
 	Note string
 }
+
+// TriggerAlwaysOnFrontmatter 是 Google Antigravity 的 rules/*.md 必须带的 YAML 头：
+// trigger 缺失或非法（含 camelCase alwaysOn）时该文件被静默丢弃（官方文档 + 本机内置文档
+// 2026-12-21 核实，见 docs/design/external/agent-rules-dirs.md）。全局 modular 规则同样要求。
+const TriggerAlwaysOnFrontmatter = "---\ntrigger: always_on\n---\n"
 
 // ProtocolSessionStartAdditionalContext 是 Claude 系宿主（Claude Code / CodeBuddy 等）认的
 // SessionStart 注入协议：stdout 输出
@@ -199,8 +210,8 @@ var registry = []Agent{
 		// skills 双域：用户级 CN 落点已坐实；工作区级 🔴 未本机 canary（社区文档一致），待真机验收。
 		SkillsDir:      ".trae/skills",                // 🔴 工作区级：需真机 canary 验证 Trae 是否扫描 .trae/skills
 		UserSkillsDirs: []string{"~/.trae-cn/skills"}, // 用户级 CN（2026-10-12 本机实测坐实：~/.trae-cn/skills/hindsight-coding-agent 真实装载）
-		HookFile: "~/.trae-cn/hooks.json",
-		HookAbs:  true,
+		HookFile:       "~/.trae-cn/hooks.json",
+		HookAbs:        true,
 		// Trae 无配置目录环境变量（与 CodeBuddy 的 CODEBUDDY_CONFIG_DIR 不同），按 ~ 展开即可。
 		HookDirEnv:   "",
 		HookFileBase: "",
@@ -278,6 +289,36 @@ var registry = []Agent{
 		SessionHint:  false,
 		HintProtocol: "",
 		Note:         "Plugin-first host (no hook binary, and no rules directory at all): delivery is injection. The repo sub-package `dsh-plugin/` (npm name `rulemux-dsh`) is installed through the dsh plugin command (`dsh plugin --profile <p> add github:cq-guojia/rulemux#path:/dsh-plugin`, or npm) and asks the CLI for the workspace's rules (`rulemux inject --agent dsh`) on the first user turn — rulemux does not install it (Style \"external\"), and nothing is written into the workspace for rules. Canary passed 2026-10-10 on a real dsh in a container (load-time config generation, one successful first-turn injection, token cost byte-identical to the host reading files natively) — see docs/worklog/202610/10-0000-dsh-adapter-9f1e.md; that was the directory hand-off, so it needs re-running for the injection-only delivery of 2026-10-14. Uninstalling rulemux cannot remove the host-side plugin, and it cannot stop it either: the plugin keeps calling `rulemux inject --agent dsh` in every session, so `uninstall --agent dsh` says exactly that (disable the plugin row in the profile's cordis.patch.yml, or remove it with dsh's own plugin command). SKILLS (2026-10-14, source-verified against deepseek-ai/deepseek-harness@master, external/skill-ecosystem.md section 3-cont): dsh DOES have a native skills subsystem, so unlike rules, skills are REAL COPIES — workspace scope lands in <git-root>/.dsh/skills (rank 100, the highest) and user scope in ~/.dsh/skills (rank 400), both written by the same plugin at session start via `rulemux sync --hook --agent dsh`. .agents/skills (a cross-framework convention dir) is never written. The workspace root is the nearest .git ancestor of the session cwd, not the cwd itself, so the CLI resolves the git root for this agent; a skill whose frontmatter name fails dsh's check (^[a-z0-9]+(?:-[a-z0-9]+)*$) or uses the legacy camelCase invocation keys is silently dropped by dsh (rulemux never rewrites skill content).",
+	},
+	{
+		// Google Antigravity：App / CLI(agy) / IDE 三端共享一套 customization 根
+		// （工作区 .agents/、全局 ~/.gemini/config/）。官方文档 + 本机内置文档 + 本机目录
+		// 2026-12-21 源码级核实，见 docs/design/external/agent-rules-dirs.md / skill-ecosystem.md。
+		ID:       "antigravity",
+		Aliases:  []string{"antigravity-cli", "agy"},
+		Tier:     Tier1,
+		RulesDir: ".agents/rules", // 工作区规则目录，只扫一层；每文件需 trigger: always_on
+		// skills 双域：工作区 .agents/skills（IDE/App/CLI 都读）；用户级只写 ~/.gemini/config/skills
+		// ——这是 IDE 唯一认的用户级路径（IDE 不读 ~/.agents/skills / ~/.gemini/skills，决策 1=B / 决策 2=覆盖 IDE）。
+		SkillsDir:      ".agents/skills",
+		UserSkillsDirs: []string{"~/.gemini/config/skills"},
+		UserRulesDirs:  []string{"~/.gemini/config/rules"},
+		// hook 落点 ~/.gemini/config/hooks.json（全局；顶层命名 map + 扁平 SessionStart 数组，
+		// timeout 秒，输出 injectSteps）；工作区 .agents/hooks.json 不选（Restricted Mode 会被 block）。
+		HookFile: "~/.gemini/config/hooks.json",
+		HookAbs:  true,
+		Style:    "antigravity",
+		// 规则头用 trigger: always_on，不能复用 CodeBuddy 的 alwaysApply:true（缺失/非法会被静默丢弃）。
+		RuleFrontmatter: TriggerAlwaysOnFrontmatter,
+		// 规则每轮对话前重读（App/CLI），不需要「请开新会话」提示。
+		SessionHint:  false,
+		HintProtocol: "",
+		// 目录/hook 落点已由官方文档 + 本机 2.42.0 内置文档核实；真机 canary（暗号装载 /
+		// trigger frontmatter 被读 / hook 触发 / IDE 用户级装载）本机尚无法跑（无 agy）。
+		// 2026-12-22 用户拍板：内部自用先行放行（Verified=true）供真机实测，有问题回头改；
+		// 未坐实的装载行为仍标 🔴 于外部文档，不写成既成事实。
+		Verified: true,
+		Note:     "Google Antigravity (App/CLI 'agy'/IDE). Tier-1 directory sync: rules in <ws>/.agents/rules/*.md + ~/.gemini/config/rules/*.md (each file REQUIRES YAML frontmatter with trigger: always_on; missing/invalid is silently dropped — rulemux prepends TriggerAlwaysOnFrontmatter). Skills: workspace .agents/skills; user-level ~/.gemini/config/skills is the ONLY user dir IDE reads (decision 1=B, decision 2=cover IDE). Hook: ~/.gemini/config/hooks.json — top-level named-event map with a flat SessionStart handler array ({type,command,timeout}); timeout in seconds (not ms); SessionStart output is injectSteps JSON, no-change outputs {}. Hook process cwd is the config dir, so workspace comes from payload cwd/workspacePaths (cmd/flags.go hookWorkspace). NOT combined with Gemini CLI — separate registration; Gemini was removed from this task 2026-12-22. Released 2026-12-22 by user decision for internal real-machine testing (Verified=true); loading/hook canary results are still pending and marked 🔴 in the external docs.",
 	},
 }
 

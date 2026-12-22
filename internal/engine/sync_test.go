@@ -70,7 +70,7 @@ func TestSyncCopySkipUpdateDelete(t *testing.T) {
 	srcs := []config.Source{{Paths: []string{src}}}
 
 	// 首次：复制
-	r, err := Sync(target, srcs, false, true)
+	r, err := Sync(target, srcs, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestSyncCopySkipUpdateDelete(t *testing.T) {
 	}
 
 	// 再次：内容一致 ⇒ 跳过（幂等、不累积）
-	r, err = Sync(target, srcs, false, true)
+	r, err = Sync(target, srcs, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestSyncCopySkipUpdateDelete(t *testing.T) {
 	if err := os.WriteFile(src, []byte("v2"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r, err = Sync(target, srcs, false, true)
+	r, err = Sync(target, srcs, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestSyncCopySkipUpdateDelete(t *testing.T) {
 	}
 
 	// 源从配置移除 ⇒ 目标残留被清
-	r, err = Sync(target, nil, false, true)
+	r, err = Sync(target, nil, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestSyncInjectsFrontmatter(t *testing.T) {
 	}
 	srcs := []config.Source{{Paths: []string{src}}}
 
-	r, err := Sync(target, srcs, true, true)
+	r, err := Sync(target, srcs, AutoApplyFrontmatter, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestSyncInjectsFrontmatter(t *testing.T) {
 		t.Fatalf("注入 frontmatter 后内容应为 %q，实得 %q", want, string(got))
 	}
 
-	r, err = Sync(target, srcs, true, true)
+	r, err = Sync(target, srcs, AutoApplyFrontmatter, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestSyncIgnoresUserFiles(t *testing.T) {
 	if err := os.WriteFile(userFile, []byte("mine"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Sync(target, nil, false, true); err != nil {
+	if _, err := Sync(target, nil, "", true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(userFile); err != nil {
@@ -182,7 +182,7 @@ func TestSyncIgnoresUserFiles(t *testing.T) {
 // —— 否则「变化提示」会在每次会话误报，而用户重开一百次也没用。
 func TestSyncMissingSource(t *testing.T) {
 	target := t.TempDir()
-	r, err := Sync(target, []config.Source{{Paths: []string{"/definitely/not/here.md"}}}, false, true)
+	r, err := Sync(target, []config.Source{{Paths: []string{"/definitely/not/here.md"}}}, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestSyncCreateFalseSkipsMissingDir(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r, err := Sync(dir, []config.Source{{Paths: []string{src}}}, false, false)
+	r, err := Sync(dir, []config.Source{{Paths: []string{src}}}, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestSyncCreateTrueCreatesDir(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r, err := Sync(dir, []config.Source{{Paths: []string{src}}}, false, true)
+	r, err := Sync(dir, []config.Source{{Paths: []string{src}}}, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestSyncPartialFailureKeepsCompleted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r, err := Sync(target, []config.Source{{Paths: []string{blocked, good}}}, false, true)
+	r, err := Sync(target, []config.Source{{Paths: []string{blocked, good}}}, "", true)
 	if err != nil {
 		t.Fatalf("单文件失败不该让整次同步报错：%v", err)
 	}
@@ -270,5 +270,37 @@ func TestSyncPartialFailureKeepsCompleted(t *testing.T) {
 	}
 	if !r.HasChanges() {
 		t.Fatal("已完成的复制应算作变化")
+	}
+}
+
+// TestSyncCustomFrontmatter 校验自定义 frontmatter（Antigravity 的 trigger: always_on）
+// 被前置到落盘内容，且二次同步内容一致跳过（幂等）。
+func TestSyncCustomFrontmatter(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(t.TempDir(), "rule.md")
+	if err := os.WriteFile(src, []byte("# body\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Sync(dir, []config.Source{{Paths: []string{src}}}, "---\ntrigger: always_on\n---\n", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "---\ntrigger: always_on\n---\n# body\n"
+	got, err := os.ReadFile(filepath.Join(dir, Prefix+"rule.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("frontmatter 未正确前置：got %q want %q", got, want)
+	}
+	if len(r.Copied) != 1 {
+		t.Fatalf("首次应 copied=1，实得 %d", len(r.Copied))
+	}
+	r2, err := Sync(dir, []config.Source{{Paths: []string{src}}}, "---\ntrigger: always_on\n---\n", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r2.Skipped) != 1 || len(r2.Updated) != 0 {
+		t.Fatalf("二次应 skipped=1 updated=0，实得 skipped=%d updated=%d", len(r2.Skipped), len(r2.Updated))
 	}
 }

@@ -244,3 +244,35 @@ func expandHomeForTest(t *testing.T) string {
 	}
 	return got
 }
+
+// TestAntigravityRegistry 校验 antigravity 条目字段（2026-12-22 决策 1=B / 决策 2=覆盖 IDE）。
+func TestAntigravityRegistry(t *testing.T) {
+	a, ok := Get("antigravity")
+	if !ok {
+		t.Fatal("antigravity not registered")
+	}
+	if a.Tier != Tier1 || a.RulesDir != ".agents/rules" || a.SkillsDir != ".agents/skills" {
+		t.Errorf("wrong Tier/dirs: %+v", a)
+	}
+	if len(a.UserSkillsDirs) != 1 || a.UserSkillsDirs[0] != "~/.gemini/config/skills" {
+		t.Errorf("user skills dir = %v, want ~/.gemini/config/skills", a.UserSkillsDirs)
+	}
+	if len(a.UserRulesDirs) != 1 || a.UserRulesDirs[0] != "~/.gemini/config/rules" {
+		t.Errorf("user rules dir = %v", a.UserRulesDirs)
+	}
+	if a.RuleFrontmatter != TriggerAlwaysOnFrontmatter {
+		t.Errorf("frontmatter = %q, want trigger: always_on", a.RuleFrontmatter)
+	}
+	if a.Style != "antigravity" || a.HookFile != "~/.gemini/config/hooks.json" || !a.HookAbs {
+		t.Errorf("wrong hook config: %+v", a)
+	}
+	if !a.Verified || !IsSupported("antigravity") {
+		t.Error("antigravity must be released (Verified=true) for internal real-machine test")
+	}
+	// 别名可查
+	for _, alias := range []string{"agy", "antigravity-cli"} {
+		if got, ok := Get(alias); !ok || got.ID != "antigravity" {
+			t.Errorf("alias %q not resolving to antigravity", alias)
+		}
+	}
+}

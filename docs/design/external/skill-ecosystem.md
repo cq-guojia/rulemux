@@ -2,10 +2,10 @@
 
 > **类型**：外部事实（上游 agent 侧 + 第三方工具侧）
 > **适用版本**：CodeBuddy 4.12.1（本机，2026-10-12）；Trae CN（本机 `~/.trae-cn`，2026-10-12）；CodeBuddy CN bundle `stable-757a5b2f`（构建 2026-09-20，2026-10-12 核查）；vercel-labs/skills README（2026-10-12 抓取）；DeepSeek Harness 源码 `deepseek-ai/deepseek-harness@master`（2026-10-14 经 GitHub contents API 读取，§三·再续）；上游升级后据此复核
-> **状态**：🟡 **部分核实** —— CodeBuddy / Trae CN 的**用户级** skills 目录经本机实测坐实（目录存在且装有真实技能）；Claude Code skills 目录经官方文档 + npx skills 兼容表（交叉一致，**但不在支持范围**）；**2026-10-12 bundle 代码级新坐实**：CodeBuddy 用户级 rules 落点 `~/.codebuddy/rules`、CodeBuddy ↔ WorkBuddy 同源模型（§三·续）、官方市场**不支持第三方源**；**2026-10-14 dsh skills 子系统源码级坐实**（多根 + rank / 非递归 / frontmatter 契约 / 热重载 / git 根定位，§三·再续），**2026-10-15 真机装载验收通过**（用户实测：CLI 0.5.0 + 插件 0.5.0，`__rulemux__` 前缀技能落盘即装载）；细分时序项（热重载/用户级/`DSH_HOME`）仍 🔴，见 §六；**WorkBuddy 的 skills 装载仍待实测（需 Mac），Trae 工作区级未 canary ⇒ 相关项标 🔴，不得作为实现依据**
+> **状态**：🟡 **部分核实** —— CodeBuddy / Trae CN 的**用户级** skills 目录经本机实测坐实（目录存在且装有真实技能）；Claude Code skills 目录经官方文档 + npx skills 兼容表（交叉一致，**但不在支持范围**）；**2026-10-12 bundle 代码级新坐实**：CodeBuddy 用户级 rules 落点 `~/.codebuddy/rules`、CodeBuddy ↔ WorkBuddy 同源模型（§三·续）、官方市场**不支持第三方源**；**2026-10-14 dsh skills 子系统源码级坐实**（多根 + rank / 非递归 / frontmatter 契约 / 热重载 / git 根定位，§三·再续），**2026-10-15 真机装载验收通过**（用户实测：CLI 0.5.0 + 插件 0.5.0，`__rulemux__` 前缀技能落盘即装载）；细分时序项（热重载/用户级/`DSH_HOME`）仍 🔴，见 §七；**WorkBuddy 的 skills 装载仍待实测（需 Mac），Trae 工作区级未 canary ⇒ 相关项标 🔴，不得作为实现依据**
 > **来源**：2026-10-12 本机目录实测（`/root/.codebuddy`、`/root/.trae-cn`）+ CodeBuddy 安装产物（`~/.codebuddy-server-cn/bin/stable-757a5b2f…/extensions/genie/`）+ vercel-labs/skills GitHub README 抓取 + 社区二手（各表已标来源与日期）
 > **配套**：[`../requirements.md`](../requirements.md)（skill 注入需求）· [`../features/skill-sync.md`](../features/skill-sync.md)（方案草案）· [`agent-rules-dirs.md`](agent-rules-dirs.md)（规则目录，姊妹篇）· 任务 `20261012-1724-skill-注入调研与设计-5731`（worklog 待办节挂核实清单）
-
+>
 > ⚠️ 本文件只记**上游/第三方事实**（目录、格式、能力边界）。
 > 「我方据此怎么落 skill」是设计，归 [`../features/skill-sync.md`](../features/skill-sync.md)，**不写在这**。
 
@@ -61,6 +61,7 @@ README 逐字引用（2026-10-12 抓取）：
 | **Claude Code** | `.claude/skills/` | `~/.claude/skills/` | 🟡 官方文档级（未本机实测） | npx skills 兼容表 + Claude Code 官方文档（skills 机制广泛一致，2025-12 随 Agent Skills 标准发布）。**不在支持范围**（README §8 定稿四家、不计划补齐）⇒ 不排 canary |
 | **WorkBuddy** | `.codebuddy/skills/`（🟡 代码级：静态 `WORKSPACE_DATA_DIR_NAME=".codebuddy"`，与 rules 侧实测同规律；**装载待 Mac canary**） | `~/.workbuddy/skills/`（🟡 代码级：品牌目录模型，§三·续；**不读** `~/.codebuddy/skills`——合并单向） | 🟡 代码级（2026-10-12 bundle）；装载实测待 Mac | 同源模型：两者同一 bundle，用户级目录由 product `dataFolderName` 决定（§三·续）；二手一致（CSDN 2026-10-02「把技能包目录放到 `~/.workbuddy/skills/` 下」、腾讯云开发者社区 2026-06-24「放到 `~/.workbuddy/skills/技能名/` 下，重启生效」）；⚠️ 教训：`agent-rules-dirs.md` §5.4——「用户级独立 ≠ 工作区级独立」，两级必须分别实测 |
 | **dsh** | **`<git根>/.dsh/skills`**（rank 100，最高）；另认 `<git根>/.agents/skills`（200） | **`~/.dsh/skills`**（rank 400，`DSH_HOME` 默认 `~/.dsh`）；另认 `~/.agents/skills`（500） | ✅ **源码级 + 真机验收**（2026-10-14 源码，`deepseek-ai/deepseek-harness@master`，§三·再续；2026-10-15 用户真机：前缀技能落盘即装载） | `packages/skill/skill-filesystem/src/index.ts`（roots/ranks/扫描/frontmatter/热重载）+ `packages/skill/skill/src/index.ts`（isSkillName/rank 合并/registerProvider）；项目根按最近 `.git` 定位（`findProjectRoot`） |
+| **Google Antigravity**（2026-12-21 新增，见 §七） | `.agents/skills/`（只扫一层，沿父目录到 repo root） | App/CLI：`~/.gemini/config/skills/`（优先）+ `~/.agents/skills/`；**IDE 只读 `~/.gemini/config/skills/`**（不读 `~/.agents/skills`）⇒ rulemux 用户级只写 `~/.gemini/config/skills` | 🔴 源码级核实（官方文档 + 本机 2.42.0 内置文档），真机 canary 未跑 | `antigravity.google/docs/{customization-discovery,skills}.md` + 本机 `~/.gemini/antigravity/builtin/...` docs；详见 §七 |
 
 **CodeBuddy 附带事实（本机 2026-10-12）**：官方市场组件 `~/.codebuddy/skills-marketplace/`（README：100+ 技能；`skills/` 子目录即各技能目录；`version.txt` 为 GUID）。市场技能 SKILL.md frontmatter 字段：`name` / `display_name` / `description`（+`description_zh`/`description_en`）/ `version` / `allowed-tools`；用户自装技能（hindsight-coding-agent）用 Anthropic 简式（`name`+`description`）同样在装 ⇒ **两种 frontmatter 都被接受**。skill = **目录**（`SKILL.md` + `references/` 等附属），不是单文件。
 
@@ -130,7 +131,28 @@ README 逐字引用（2026-10-12 抓取）：
 
 ---
 
-## 六、未核实项清单（🔴，全部挂任务 `20261012-1724-skill-注入调研与设计-5731` 的 worklog 待办节）
+## 六、Google Antigravity skills 目录（2026-12-21 源码级核实，2026-12-22 放行待真机实测）
+
+> **类型**：外部事实（上游 agent 侧）
+> **适用版本**：language_server **2.42.0**（本机 `~/.gemini/antigravity/`）；App / CLI(`agy`) / IDE 三端
+> **状态**：目录/schema 由官方文档 + 本机内置文档 + 本机目录三方对照坐实；**装载未真机 canary**（本机无 `agy`）。2026-12-22 用户拍板内部自用先行放行（registry `Verified=true`），供真机实测；未坐实项仍标 🔴，不写成已验证事实。
+> **来源**：`antigravity.google/docs/{customization-discovery,skills}.md`（2026-12-21 抓取）+ 本机内置文档 `~/.gemini/antigravity/builtin/skills/agy-customizations/docs/{skills,json_configs}.md`、`.../antigravity_guide/references/{app,cli,ide}.md`（2026-12-21）。
+> **配套**：[`agent-rules-dirs.md`](agent-rules-dirs.md) §八（rules/hooks，同批新增）。
+
+| 面 | 结论 |
+|---|---|
+| 工作区 | `<ws>/.agents/skills/<name>/SKILL.md`，只扫一层、沿父目录到 repo root 也读；旧 `.agent/skills` 兼容；旧工作区 `.gemini/skills` **不再读**（官方迁移要求搬 `.agents/skills`） |
+| 全局 App / CLI | `~/.gemini/config/skills/<name>/SKILL.md`（优先）+ `~/.agents/skills/<name>/SKILL.md`（低优先） |
+| 全局 IDE | **只有** `~/.gemini/config/skills/<name>/SKILL.md`（+ legacy `~/.gemini/antigravity/skills/`）；**IDE 不读 `~/.agents/skills/`、`~/.gemini/skills/`** ⇒ 用户级只写 `~/.gemini/config/skills` 即可覆盖 IDE（本任务决策 2），且物理上只一份 |
+| CLI 额外 | `~/.gemini/antigravity-cli/skills/`、`~/.gemini/skills/`（仅 CLI 最高优先级，App/IDE 不读） |
+| frontmatter | `description` 必填；`name` 可选（缺省取目录名，推荐小写连字符）；`disable-slash-command` 可选；未知字段预期忽略（🔴 待 canary） |
+| 目录前缀 | `__rulemux__<name>/` 落顶层符合一层扫描；发现名取自 frontmatter（🔴 前缀不影响发现待 canary 复核） |
+| 生效时机 | App 每轮重读；CLI 新增/改动 skills 需 `/skills reload` 或新会话 |
+| 防重复加载 | 每层只放一份：工作区只写 `.agents/skills/`；用户级只写 `~/.gemini/config/skills/`（决策 1=B），不在 `~/.agents/skills`/`~/.gemini/skills` 放镜像 |
+
+**与 Gemini CLI 的关系**：Antigravity 与 Gemini CLI 是两个独立客户端，但工作区 skills 目录 `.agents/skills/` 两边都读 ⇒ 技能内容源可完全复用；用户级目录不同（IDE 只认 `~/.gemini/config/skills`）。本任务（2026-12-22 收窄）只做 Antigravity，Gemini CLI 已移除。
+
+## 七、未核实项清单（🔴，全部挂任务 `20261012-1724-skill-注入调研与设计-5731` 的 worklog 待办节）
 
 1. **WorkBuddy skills 两级装载实测（需 Mac）**：落点已代码级确定（用户级 `~/.workbuddy/skills`、工作区级 `.codebuddy/skills`，§三·续），待实测**装载**；并反证「WorkBuddy 不读 `~/.codebuddy/skills`」（合并单向，代码级）；用户级 rules `~/.workbuddy/rules` 同样待证。
 2. ~~**dsh skills 官方复核**~~ —— 2026-10-14 **源码级坐实**（§三·再续）：目录 / rank / 非递归 / frontmatter 契约 / 热重载 / git 根定位全部落实，用户级 `~/.dsh/skills`（`DSH_HOME` 可覆盖）已知。**2026-10-15 真机验收通过**（用户实测：`__rulemux__` 前缀技能落盘即装载，canary 项①销）。**剩余 🔴**：② 会话中 sync 的热重载时序（watcher `depth:1` 对嵌套 `SKILL.md` 的覆盖，未单独验证）；③ `~/.dsh/skills` 用户级装载（源码级坐实，未单独实测）；④ `DSH_HOME` 被设置时 rulemux 写死 `~/.dsh` 的错位（与 codebuddy 的 `CODEBUDDY_CONFIG_DIR` 同类，先文档标注）。

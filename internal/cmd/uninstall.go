@@ -130,7 +130,7 @@ func Uninstall(args []string) int {
 		// 当前工作区收敛：rules 与 skills 都收（skills 此前只在 sweep 里收，见 H3）。
 		wsOK := true
 		if dir := a.RulesDirAbs(ws); dir != "" {
-			deleted, outcome := pruneRulesDir(cfg, dir, keep, ws, a.NeedsFrontmatter)
+			deleted, outcome := pruneRulesDir(cfg, dir, keep, ws, frontmatterFor(a))
 			reportPrune(a.ID, dir, deleted, len(keep), outcome)
 			if outcome == pruneOK {
 				removeEmptyLeaf(dir)
@@ -332,7 +332,7 @@ func sweepRecordedWorkspaces(a agents.Agent, current string, cfg *config.Config,
 		ok := true
 		if a.RulesDir != "" {
 			dir := a.RulesDirAbs(ws)
-			d, outcome := pruneRulesDir(cfg, dir, keep, ws, a.NeedsFrontmatter)
+			d, outcome := pruneRulesDir(cfg, dir, keep, ws, frontmatterFor(a))
 			cleaned += d
 			if outcome == pruneOK {
 				removeEmptyLeaf(dir)
@@ -386,7 +386,7 @@ func pruneUserDirs(cfg *config.Config, a agents.Agent, keep []agents.Agent) int 
 	ids := peerIDs(keep)
 	deleted := 0
 	for _, dir := range a.UserRulesDirsAbs() {
-		res, err := engine.Sync(dir, cfg.UserSourcesForAny(ids), a.NeedsFrontmatter, false)
+		res, err := engine.Sync(dir, cfg.UserSourcesForAny(ids), frontmatterFor(a), false)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "  ⚠ failed to prune %s: %v\n", dir, err)
 			continue
@@ -460,7 +460,7 @@ func remainingPeers(a agents.Agent, ws string) []agents.Agent {
 // `__rulemux__xxx/` 子目录会被判成「已清干净」（pruneOK）而账本照删，那类子目录
 // 也永远删不掉。正常路径不会产生它（rules 引擎只写文件，目录只出现在 skills），
 // 升级触发点：rules 引擎开始写子目录，或要把子目录残留也纳入收敛时。
-func pruneRulesDir(cfg *config.Config, dir string, keep []agents.Agent, ws string, frontmatter bool) (deleted int, outcome pruneOutcome) {
+func pruneRulesDir(cfg *config.Config, dir string, keep []agents.Agent, ws string, frontmatter string) (deleted int, outcome pruneOutcome) {
 	if cfg == nil {
 		return 0, pruneSkipped // 配置不可读 ⇒ 不动文件，宁可留残留也不误删
 	}

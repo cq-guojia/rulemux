@@ -108,8 +108,9 @@ func (r *SyncResult) IsEmpty() bool {
 }
 
 // Sync 把源列表同步进目标目录。整个过程无状态文件，靠内容比对 + 前缀删残留保证幂等。
-// autoApplyFrontmatter 为 true 时（CodeBuddy/WorkBuddy），每个落盘文件前置 alwaysApply:true 头；
-// 比对与写入都基于「加头后」的内容，保证幂等。
+// frontmatter 非空时，每个落盘文件前置这段 YAML 头（各 agent 的头不同：CodeBuddy 用
+// alwaysApply:true，Antigravity 用 trigger: always_on）；比对与写入都基于「加头后」的内容，
+// 保证幂等。调用方传 engine.AutoApplyFrontmatter / engine.TriggerAlwaysOnFrontmatter / ""。
 //
 // create 控制「能否创建目标目录」——只有该 agent **自己的会话 hook** 调用时才为 true。
 // create=false 且目录不存在时，整次同步立即返回（不建、不读、不删），
@@ -117,7 +118,7 @@ func (r *SyncResult) IsEmpty() bool {
 //
 // 单文件失败（写 / 删）不再中断整次同步：记入 Errors 后继续，既保证已完成的结果能被
 // 上层看见（变化提示据此判定），也不会因一个文件拖垮整次同步。
-func Sync(dir string, srcs []config.Source, autoApplyFrontmatter, create bool) (*SyncResult, error) {
+func Sync(dir string, srcs []config.Source, frontmatter string, create bool) (*SyncResult, error) {
 	if _, err := os.Stat(dir); err != nil {
 		if !create {
 			return &SyncResult{SkippedNoDir: true}, nil
@@ -140,8 +141,8 @@ func Sync(dir string, srcs []config.Source, autoApplyFrontmatter, create bool) (
 			res.Missing = append(res.Missing, it.Src)
 			continue
 		}
-		if autoApplyFrontmatter {
-			data = append([]byte(AutoApplyFrontmatter), data...)
+		if frontmatter != "" {
+			data = append([]byte(frontmatter), data...)
 		}
 		old, errOld := os.ReadFile(it.DstPath)
 		if errOld == nil && bytes.Equal(old, data) {

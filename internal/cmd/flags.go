@@ -69,8 +69,10 @@ func workspace(v string) (string, error) {
 //
 // Trae / Claude Code 的 hook 事件会把 `cwd` 与 `workspace_roots` 透传进 JSON 载荷
 // （2026-10-09 Trae SessionStart 实测：
-// {"cwd":"/workspace/Temp","workspace_roots":["/workspace/Temp"],"hook_event_name":"SessionStart",...}），
-// 由此定位工作区比依赖 os.Getwd() 更可靠——钩子可能从任意 cwd 拉起 rulemux。
+// {"cwd":"/workspace/Temp","workspace_roots":["/workspace/Temp"],"hook_event_name":"SessionStart",...}）；
+// Antigravity 用 camelCase 的 `workspacePaths`（见 external/agent-rules-dirs.md §二）。
+// 由此定位工作区比依赖 os.Getwd() 更可靠——钩子可能从任意 cwd 拉起 rulemux（Antigravity
+// 的 hook 进程 cwd 就是 ~/.gemini/config，不是工作区）。
 // 解析失败（无管道 / 交互式终端 / 非 JSON / 缺字段）返回 ("", false)，调用方回退到 os.Getwd()。
 func hookWorkspace() (string, bool) {
 	fi, err := os.Stdin.Stat()
@@ -87,7 +89,8 @@ func hookWorkspace() (string, bool) {
 	}
 	var p struct {
 		CWD            string   `json:"cwd"`
-		WorkspaceRoots []string `json:"workspace_roots"`
+		WorkspaceRoots []string `json:"workspace_roots"` // Trae / Claude Code（snake_case）
+		WorkspacePaths []string `json:"workspacePaths"`  // Antigravity（camelCase）
 	}
 	if err := json.Unmarshal(b, &p); err != nil {
 		return "", false
@@ -97,6 +100,9 @@ func hookWorkspace() (string, bool) {
 	}
 	if len(p.WorkspaceRoots) > 0 {
 		return p.WorkspaceRoots[0], true
+	}
+	if len(p.WorkspacePaths) > 0 {
+		return p.WorkspacePaths[0], true
 	}
 	return "", false
 }

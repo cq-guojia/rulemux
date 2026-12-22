@@ -50,12 +50,13 @@ func Sync(args []string) int {
 	// Feature-switch first: confirm the requested agent is supported before validating
 	// config content (unverified agents are rejected outright).
 	if requested != "" {
-		if a, ok := agents.Get(requested); !ok || !a.Verified {
-			if ok && !a.Verified {
-				fmt.Fprintf(os.Stderr, "rulemux: agent %q is not supported yet: only verified agents are available: %s\n", requested, agents.SupportedSummary())
-			} else {
-				fmt.Fprintf(os.Stderr, "rulemux: unknown agent %q\n", requested)
-			}
+		a, ok := agents.Get(requested)
+		if !ok {
+			fmt.Fprintf(os.Stderr, "rulemux: unknown agent %q\n", requested)
+			return 1
+		}
+		if !a.Verified {
+			fmt.Fprintf(os.Stderr, "rulemux: agent %q is not supported yet: only verified agents are available: %s\n", requested, agents.SupportedSummary())
 			return 1
 		}
 	}
@@ -262,7 +263,7 @@ func (r *syncRun) agent(a agents.Agent) {
 		dir := a.RulesDirAbs(r.ws)
 		if !r.doneDirs[dir] {
 			r.doneDirs[dir] = true
-			r.syncFiles(a, dir, r.cfg.SourcesForAny(unionAgentIDs(a, r.ws), r.ws), a.NeedsFrontmatter, create, false)
+			r.syncFiles(a, dir, r.cfg.SourcesForAny(unionAgentIDs(a, r.ws), r.ws), frontmatterFor(a), create, false)
 		}
 	}
 
@@ -284,7 +285,7 @@ func (r *syncRun) agent(a agents.Agent) {
 			continue
 		}
 		r.doneUser[dir] = true
-		r.syncFiles(a, dir, r.cfg.UserSourcesForAny(userIDs), a.NeedsFrontmatter, create, true)
+		r.syncFiles(a, dir, r.cfg.UserSourcesForAny(userIDs), frontmatterFor(a), create, true)
 	}
 	for _, dir := range a.UserSkillsDirsAbs() {
 		if r.doneUser[dir] {
@@ -295,9 +296,22 @@ func (r *syncRun) agent(a agents.Agent) {
 	}
 }
 
+// frontmatterFor 返回该 agent 规则落盘要前置的 YAML 头字符串。
+// Agent.RuleFrontmatter 非空时优先用它（Antigravity 的 trigger: always_on），
+// 否则沿用 NeedsFrontmatter 的 alwaysApply:true 头，都不是则空串（不加头）。
+func frontmatterFor(a agents.Agent) string {
+	if a.RuleFrontmatter != "" {
+		return a.RuleFrontmatter
+	}
+	if a.NeedsFrontmatter {
+		return engine.AutoApplyFrontmatter
+	}
+	return ""
+}
+
 // syncFiles 同步一个规则目录（工作区或用户级）。结果按 (agent × 作用域) 累进
 // syncLine 供报告汇总，不再逐目录打印。
-func (r *syncRun) syncFiles(a agents.Agent, dir string, srcs []config.Source, frontmatter, create, userLevel bool) {
+func (r *syncRun) syncFiles(a agents.Agent, dir string, srcs []config.Source, frontmatter string, create, userLevel bool) {
 	res, err := engine.Sync(dir, srcs, frontmatter, create)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "rulemux: failed to sync %s: %v\n", a.ID, err)

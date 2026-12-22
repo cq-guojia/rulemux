@@ -98,8 +98,9 @@ workspace = ["/work/proj-x"]
 
 ## 2. 支持范围
 
-rulemux **每个 agent 一套适配器**；只有「规则目录 + 钩子落点」经真实 canary 实测坐实的 agent
-才允许安装。当前：
+rulemux **每个 agent 一套适配器**；通常只有「规则目录 + 钩子落点」经真实 canary 实测坐实的 agent
+才允许安装；**antigravity 是 2026-12-22 放行的内部自用例外**（目录/钩子落点为源码级核实，装载
+仍待真机实测）。当前：
 
 | Agent | 层级 | 规则目录 | skills 目录 | 状态 |
 |---|---|---|---|---|
@@ -107,6 +108,7 @@ rulemux **每个 agent 一套适配器**；只有「规则目录 + 钩子落点�
 | **workbuddy** | Tier-1（真实拷贝） | `.codebuddy/rules/`（与 codebuddy **共享**，2026-10-09 实测坐实） | `.codebuddy/skills/`（与 codebuddy 共享）；用户级同样双写两家 | ✅ **已验证，可安装**（独立应用：自有 `~/.workbuddy/settings.json` 钩子，不再是 codebuddy 的别名） |
 | claude（Claude Code） | Tier-1 | `.claude/rules/` | 暂不支持 | ⚠️ 已注册，**尚未验证**，不可安装 |
 | **trae**（Trae CN） | Tier-1（真实拷贝） | `.trae/rules/` | 暂不支持 | ✅ **已验证，可安装**（2026-10-09 canary 坐实：用户级钩子 `~/.trae-cn/hooks.json`；国际版目录 `~/.trae` 尚未接入） |
+| **antigravity**（Google Antigravity，App/CLI `agy`/IDE） | Tier-1（真实拷贝） | `.agents/rules/*.md`（每文件须 `trigger: always_on`）；用户级 `~/.gemini/config/rules/` | `.agents/skills/`；用户级 `~/.gemini/config/skills/` | ✅ **可安装** —— 2026-12-22 放行供内部真机实测；规则/skills/hook 装载 🔴 待实测。钩子 `~/.gemini/config/hooks.json`（别名 `agy`、`antigravity-cli`） |
 | codex | Tier-2（注入） | 无 —— 注入上下文 | 暂不支持 | ⚠️ 已注册，**尚未验证** |
 | opencode | Tier-2（注入） | 无 —— 注入上下文 | 暂不支持 | ⚠️ 已注册，**尚未验证** |
 | **dsh**（DeepSeek Harness） | Tier-2（注入） | 无 —— 注入上下文 | `.dsh/skills/`；用户级 `~/.dsh/skills/` | ✅ **已验证，可安装**；规则由**独立的 dsh 插件**交付 —— 用 `dsh plugin --profile <p> add rulemux-dsh` 安装（rulemux 只负责用 `inject` 渲染文本，规则零产物）。skill 是真实拷贝进原生 skills 目录，由同一插件在会话启动时同步（2026-10-14 对 `deepseek-ai/deepseek-harness` 源码级坐实，2026-10-15 真机验收通过） |

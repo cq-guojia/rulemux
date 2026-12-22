@@ -1,6 +1,11 @@
 package cmd
 
-import "testing"
+import (
+	"os"
+	"testing"
+
+	"github.com/cq-guojia/rulemux/internal/agents"
+)
 
 // TestParseAgentsRejectsUnverified 校验安装开关：未验证的 agent 被拒绝。
 func TestParseAgentsRejectsUnverified(t *testing.T) {
@@ -61,5 +66,42 @@ func TestParseAgentsAcceptsVerified(t *testing.T) {
 func TestParseAgentsUnknown(t *testing.T) {
 	if _, err := parseAgents("nope"); err == nil {
 		t.Fatal("未知 agent 应报错")
+	}
+}
+
+// TestHookWorkspaceWorkspacePaths 校验 Antigravity camelCase workspacePaths 兜底。
+func TestHookWorkspaceWorkspacePaths(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	payload := `{"workspacePaths":["/workspace/anti"],"hookEventName":"SessionStart"}`
+	if _, err := w.WriteString(payload); err != nil {
+		t.Fatal(err)
+	}
+	w.Close()
+	old := os.Stdin
+	os.Stdin = r
+	defer func() { os.Stdin = old }()
+	ws, ok := hookWorkspace()
+	if !ok || ws != "/workspace/anti" {
+		t.Fatalf("hookWorkspace = %q,%v want /workspace/anti,true", ws, ok)
+	}
+}
+
+// TestFrontmatterFor 校验按 agent 选 frontmatter 头。
+func TestFrontmatterFor(t *testing.T) {
+	a, _ := agents.Get("antigravity")
+	if got := frontmatterFor(a); got != agents.TriggerAlwaysOnFrontmatter {
+		t.Errorf("antigravity frontmatter = %q, want trigger: always_on", got)
+	}
+	cb, _ := agents.Get("codebuddy")
+	if got := frontmatterFor(cb); got == "" {
+		t.Error("codebuddy should get a frontmatter header")
+	}
+	tr, _ := agents.Get("trae")
+	if got := frontmatterFor(tr); got != "" {
+		t.Errorf("trae frontmatter should be empty, got %q", got)
 	}
 }
